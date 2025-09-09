@@ -13,7 +13,9 @@
                     <th>Disease</th>
                     <th>Doctor Name</th>
                     <th>Date</th>
-                    <th>Amount</th>
+                    <th>Total Amount</th>
+                    <th>Advance Paid</th>
+                    <th>Remaining</th>
                     <th>Payment Method</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -23,7 +25,7 @@
             <tbody>
                 <% if (bills.length === 0) { %>
                     <tr>
-                        <td colspan="9">No billing records found.</td>
+                        <td colspan="11">No billing records found.</td>
                     </tr>
                 <% } else { %>
                     <% bills.forEach((bill) => { %>
@@ -32,10 +34,18 @@
                             <td><%= bill.reason %></td>
                             <td class="doctor-name"><%= bill.doctorId.username %></td>
                             <td><%= new Date(bill.date).toLocaleDateString() %></td>
-                            <td>$<%= bill.amount %></td>
+                            <td>₹<%= bill.amount %></td>
+                            <td>₹<%= bill.advanceAmount || 0 %></td>
+                            <td>₹<%= bill.remainingAmount || bill.amount %></td>
                             <td><%= bill.paymentMethod %></td>
-                            <td class="status <%= bill.status === 'paid' ? 'paid' : 'unpaid' %>">
-                                <%= bill.status %>
+                            <td class="status <%= bill.status === 'fully_paid' ? 'paid' : bill.status === 'advance_paid' ? 'advance-paid' : 'unpaid' %>">
+                                <% if (bill.status === 'fully_paid') { %>
+                                    <i class="fas fa-check-circle"></i> Fully Paid
+                                <% } else if (bill.status === 'advance_paid') { %>
+                                    <i class="fas fa-clock"></i> Advance Paid
+                                <% } else { %>
+                                    <i class="fas fa-exclamation-circle"></i> <%= bill.status %>
+                                <% } %>
                             </td>
                             <td>
                                 <% if (bill.attachments && bill.attachments.length > 0) { %>
@@ -70,18 +80,43 @@
                                 <% } %>
                             </td>
                             <td>
-                                <% if (bill.status === 'paid') { %>
+                                <% if (bill.status === 'fully_paid') { %>
                                     <span class="badge bg-success">
-                                        <i class="fas fa-check-circle"></i> Successful Payment Done
+                                        <i class="fas fa-check-circle"></i> Payment Complete
                                     </span>
+                                <% } else if (bill.status === 'advance_paid') { %>
+                                    <div class="payment-options">
+                                        <span class="badge bg-warning mb-2">
+                                            <i class="fas fa-clock"></i> Advance Paid
+                                        </span>
+                                        <button 
+                                            class="rzp-button btn btn-success btn-sm" 
+                                            data-amount="<%= bill.remainingAmount %>" 
+                                            data-billingid="<%= bill._id %>"
+                                            data-paymenttype="remaining"
+                                        >
+                                            Pay Remaining ₹<%= bill.remainingAmount %>
+                                        </button>
+                                    </div>
                                 <% } else { %>
-                                    <button 
-                                    class="rzp-button btn btn-primary" 
-                                    data-amount="<%= bill.amount %>" 
-                                    data-billingid="<%= bill._id %>"
-                                    >
-                                    Pay ₹<%= bill.amount %>
-                                    </button>
+                                    <div class="payment-options">
+                                        <button 
+                                            class="rzp-button btn btn-warning btn-sm mb-1" 
+                                            data-amount="<%= Math.round((bill.amount * 30) / 100) %>" 
+                                            data-billingid="<%= bill._id %>"
+                                            data-paymenttype="advance"
+                                        >
+                                            Pay Advance ₹<%= Math.round((bill.amount * 30) / 100) %> (30%)
+                                        </button>
+                                        <button 
+                                            class="rzp-button btn btn-primary btn-sm" 
+                                            data-amount="<%= bill.amount %>" 
+                                            data-billingid="<%= bill._id %>"
+                                            data-paymenttype="full"
+                                        >
+                                            Pay Full ₹<%= bill.amount %>
+                                        </button>
+                                    </div>
                                 <% } %>                            
                             </td>
                         </tr>
@@ -100,35 +135,53 @@
     button.addEventListener('click', async function () {
       const amountToPay = parseInt(this.getAttribute('data-amount'));
       const billingId = this.getAttribute('data-billingid');
+      const paymentType = this.getAttribute('data-paymenttype') || 'full';
 
-      // 1. Create order on backend
+      // 1. Create order on backend with payment type
       const res = await fetch(`/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amountToPay })
+        body: JSON.stringify({ 
+          amount: amountToPay, 
+          paymentType: paymentType,
+          billingId: billingId 
+        })
       });
 
-      const { success, order } = await res.json();
-      if (!success) return alert('Could not initiate payment.');
+      const { success, order, error } = await res.json();
+      if (!success) return alert(error || 'Could not initiate payment.');
 
       // 2. Configure Razorpay checkout
+      const paymentDescription = paymentType === 'advance' ? 'Advance Payment (30%)' : 
+                                 paymentType === 'remaining' ? 'Remaining Payment' : 
+                                 'Full Payment';
+      
       const options = {
         key: '<%= razorpayKeyId %>',
         amount: order.amount,
         currency: order.currency,
         name: 'Aarogyam',
-        description: 'Health Services',
+        description: paymentDescription,
         order_id: order.id,
         handler: async function (response) {
           const verifyRes = await fetch(`/verify-payment/${billingId}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(response)
+            body: JSON.stringify({
+              ...response,
+              paymentType: paymentType,
+              amount: amountToPay
+            })
           });
 
           const verifyData = await verifyRes.json();
           if (verifyData.success) {
-            alert('Payment successful!');
+            const successMessage = paymentType === 'advance' ? 
+              'Advance payment successful! You can pay the remaining amount after consultation.' :
+              paymentType === 'remaining' ? 
+              'Remaining payment successful! Your payment is now complete.' :
+              'Payment successful!';
+            alert(successMessage);
             window.location.href = '/patient/billings';
           } else {
             alert('Payment verification failed.');
@@ -228,9 +281,26 @@
         font-weight: bold;
     }
 
+    .status.advance-paid {
+        color: #ff8c00;
+        font-weight: bold;
+    }
+
     .status.unpaid {
         color: red;
         font-weight: bold;
+    }
+
+    .payment-options {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        align-items: center;
+    }
+
+    .payment-options .btn {
+        min-width: 120px;
+        font-size: 12px;
     }
 
     .actions {

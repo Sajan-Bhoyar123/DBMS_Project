@@ -1,0 +1,199 @@
+<%- layout("./layouts/patientboilerplate") %>
+
+<div class="container">
+    <div class="payment-checkout-container">
+        <div class="payment-header">
+            <h2><i class="fas fa-credit-card"></i> Payment Checkout</h2>
+            <p class="text-muted">Complete your payment to confirm the appointment</p>
+        </div>
+
+        <div class="appointment-summary">
+            <h4>📅 Appointment Summary</h4>
+            <div class="summary-card">
+                <p><strong>Doctor:</strong> Dr. <%= doctor.username %></p>
+                <p><strong>Date:</strong> <%= new Date(appointment.date).toLocaleDateString() %></p>
+                <p><strong>Time:</strong> <%= appointment.timeSlot %></p>
+                <p><strong>Reason:</strong> <%= appointment.reason %></p>
+                <p><strong>Consultation Fee:</strong> ₹<%= consultationFee %></p>
+            </div>
+        </div>
+
+        <div class="payment-options-section">
+            <h4>💳 Payment Options</h4>
+            
+            <% if (paymentType === 'advance') { %>
+                <div class="payment-option selected">
+                    <div class="option-header">
+                        <h5><i class="fas fa-clock"></i> Advance Payment (30%)</h5>
+                        <span class="amount">₹<%= Math.round(consultationFee * 0.3) %></span>
+                    </div>
+                    <p>Pay 30% now, remaining ₹<%= consultationFee - Math.round(consultationFee * 0.3) %> after consultation</p>
+                    <button class="btn btn-warning btn-lg" onclick="processPayment('<%= Math.round(consultationFee * 0.3) %>', 'advance')">
+                        Pay Advance ₹<%= Math.round(consultationFee * 0.3) %>
+                    </button>
+                </div>
+            <% } else { %>
+                <div class="payment-option selected">
+                    <div class="option-header">
+                        <h5><i class="fas fa-credit-card"></i> Full Payment</h5>
+                        <span class="amount">₹<%= consultationFee %></span>
+                    </div>
+                    <p>Complete payment for the consultation</p>
+                    <button class="btn btn-primary btn-lg" onclick="processPayment('<%= consultationFee %>', 'full')">
+                        Pay Full Amount ₹<%= consultationFee %>
+                    </button>
+                </div>
+            <% } %>
+        </div>
+
+        <div class="payment-actions">
+            <a href="/patient/bookappointment/<%= doctor._id %>" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Booking Form
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Include Razorpay checkout script -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+async function processPayment(amount, paymentType) {
+    try {
+        // 1. Create order on backend
+        const res = await fetch('/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                amount: parseInt(amount), 
+                paymentType: paymentType,
+                appointmentId: '<%= appointment._id %>'
+            })
+        });
+
+        const { success, order, error } = await res.json();
+        if (!success) return alert(error || 'Could not initiate payment.');
+
+        // 2. Configure Razorpay checkout
+        const paymentDescription = paymentType === 'advance' ? 'Advance Payment (30%)' : 'Full Payment';
+        
+        const options = {
+            key: '<%= razorpayKeyId %>',
+            amount: order.amount,
+            currency: order.currency,
+            name: 'Aarogyam',
+            description: paymentDescription,
+            order_id: order.id,
+            handler: async function (response) {
+                // Create billing record and verify payment
+                const verifyRes = await fetch('/process-appointment-payment/<%= appointment._id %>', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...response,
+                        paymentType: paymentType,
+                        amount: parseInt(amount),
+                        consultationFee: parseInt('<%= consultationFee %>')
+                    })
+                });
+
+                const verifyData = await verifyRes.json();
+                if (verifyData.success) {
+                    // Redirect to dashboard where flash message will be shown
+                    window.location.href = '/patient/dashboard';
+                } else {
+                    alert('Payment verification failed: ' + (verifyData.error || 'Unknown error'));
+                    window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+                }
+            },
+            theme: { color: '#1A73E8' },
+            method: {
+                upi: true,
+                card: true,
+                netbanking: true,
+                wallet: true
+            }
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response) {
+            alert('Payment failed: ' + response.error.description);
+            window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+        });
+        rzp.open();
+    } catch (error) {
+        alert('Error processing payment: ' + error.message);
+        window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+    }
+}
+
+</script>
+
+<style>
+.payment-checkout-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.payment-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.appointment-summary {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 30px;
+}
+
+.summary-card {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.payment-options-section {
+    margin-bottom: 30px;
+}
+
+.payment-option {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+    transition: all 0.3s;
+}
+
+.payment-option.selected {
+    border-color: #007bff;
+    box-shadow: 0 4px 15px rgba(0,123,255,0.1);
+}
+
+.option-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.amount {
+    font-size: 24px;
+    font-weight: bold;
+    color: #28a745;
+}
+
+.payment-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.payment-actions .btn {
+    min-width: 150px;
+}
+</style>

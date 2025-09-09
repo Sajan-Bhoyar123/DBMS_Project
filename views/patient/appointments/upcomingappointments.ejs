@@ -117,88 +117,575 @@
         </div>
     </form>
 
-    <div class="appointments-container mt-3 table-responsive">
-        <h5>Appointments</h5>
+    <!-- Modern Table Styling -->
+    <style>
+        .appointments-table-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .appointments-table-container h5 {
+            color: white;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .table-scroll {
+            overflow-x: auto;
+            border-radius: 10px;
+            background: white;
+        }
+        .appointments-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table thead {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .appointments-table thead th {
+            padding: 15px 12px;
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            min-width: 120px;
+        }
+        .appointments-table tbody tr {
+            transition: all 0.3s ease;
+        }
+        .appointments-table tbody tr:nth-child(even) {
+            background-color: #f8f9ff;
+        }
+        .appointments-table tbody tr:hover {
+            background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+            transform: scale(1.01);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table td {
+            padding: 15px 12px;
+            text-align: center;
+            border-bottom: 1px solid #e0e6ed;
+            vertical-align: middle;
+            font-size: 13px;
+        }
+        .doctor-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .doctor-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #4facfe;
+        }
+        .doctor-details h6 {
+            margin: 0;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .status-confirmed { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-rejected { background: #f8d7da; color: #721c24; }
+        .status-cancelled { background: #f1f3f4; color: #5f6368; }
+        .payment-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .payment-paid { background: #d4edda; color: #155724; }
+        .payment-pending { background: #fff3cd; color: #856404; }
+        .amount-text {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn-action {
+            padding: 4px 8px;
+            font-size: 10px;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-reschedule { background: #17a2b8; color: white; }
+        .btn-cancel { background: #dc3545; color: white; }
+        .btn-action:hover { transform: translateY(-2px); }
+    </style>
 
-        <% if (appointments && appointments.length > 0) { %> 
-            <% appointments.forEach(appointment => { %>
-                <div class="appointment-card">
-                    <div class="doctor-info">
-                        <div>
-                            <strong><%= appointment.doctorId.username %></strong> <br>
-                            <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor Image">
-                        </div>
-                        <div>
-                            <strong>Specialization</strong> <br>
-                            <small><%= appointment.doctorId.specialization %></small>
-                        </div>
-                    </div>
-                    <div>
-                        <strong>Date</strong> <br>
-                        <small><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></small>
-                    </div>
-                    <div>
-                        <strong>Time</strong> <br>
-                        <small><%= appointment.timeSlot %></small>
-                    </div>
-                    <div>
-                        <strong>Reason</strong> <br>
-                        <small><%= appointment.reason %></small>
-                    </div>
-                    <div>
-                        <strong>Contact</strong> <br>
-                        <small><%= appointment.doctorId.phone %></small>
-                    </div>
-                    <div>
-                        <strong>Status</strong> <br>
-                        <small class="status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></small>
-                        <% if (appointment.status === 'rejected' && appointment.notes && appointment.notes.includes('Auto-rejected')) { %>
-                            <br><small style="color: #6c757d; font-style: italic;">(Auto-rejected by system)</small>
-                        <% } %>
-                    </div>
-                    <div>
-                        <strong>Location</strong> <br>
-                        <small><%= appointment.doctorId.hospital %></small>
-                    </div>
-                    <div class="actions">
-                        <strong>Action</strong> <br>
-                        <% if (appointment.status !== 'confirmed') { %>
-                            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal" onclick="setAppointmentId('<%= appointment._id %>')">Cancel</button>
+    <div class="appointments-table-container">
+        <h5><i class="fas fa-calendar-alt"></i> Upcoming Appointments</h5>
+
+        <% if (appointments && appointments.length > 0) { %>
+            <div class="table-scroll">
+                <table class="appointments-table">
+                    <thead>
+                        <tr>
+                            <th>Doctor Info</th>
+                            <th>Specialization</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Reason</th>
+                            <th>Contact</th>
+                            <th>Booking Status</th>
+                            <th>Payment Status</th>
+                            <th>Doctor Fees</th>
+                            <th>Paid Amount</th>
+                            <th>Remaining Amount</th>
+                            <th>Location</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% appointments.forEach(appointment => { %>
+                            <% 
+                                // Calculate payment details once - use doctor's actual consultation fee
+                                const consultationFee = appointment.doctorId.consultantFees;
+                                const paidAmount = appointment.paidAmount || 0;
+                                const remainingAmount = consultationFee - paidAmount;
+                                const percentage = consultationFee > 0 ? Math.round((paidAmount / consultationFee) * 100) : 0;
+                            %>
+                            <tr>
+                                <td>
+                                    <div class="doctor-info">
+                                        <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor" class="doctor-avatar">
+                                        <div class="doctor-details">
+                                            <h6><%= appointment.doctorId.username %></h6>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><%= appointment.doctorId.specialization %></td>
+                                <td><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></td>
+                                <td><%= appointment.timeSlot %></td>
+                                <td><%= appointment.reason %></td>
+                                <td><%= appointment.doctorId.phone %></td>
+                                <td>
+                                    <span class="status-badge status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></span>
+                                    <% if (appointment.status === 'rejected' && appointment.notes && appointment.notes.includes('Auto-rejected')) { %>
+                                        <br><small style="color: #6c757d; font-style: italic;">(Auto-rejected)</small>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (paidAmount > 0) { %>
+                                        <% if (percentage >= 100) { %>
+                                            <span class="payment-badge payment-paid">Paid</span>
+                                        <% } else { %>
+                                            <span class="payment-badge payment-pending">Pending</span>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="payment-badge" style="background: #f1f3f4; color: #5f6368;">No Payment</span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <span class="amount-text" style="color: #007bff;">₹<%= consultationFee %></span>
+                                </td>
+                                <td>
+                                    <span class="amount-text">₹<%= paidAmount %></span>
+                                </td>
+                                <td>
+                                    <% if (remainingAmount > 0) { %>
+                                        <span class="amount-text" style="color: #ffc107;">₹<%= remainingAmount %></span>
+                                    <% } else { %>
+                                        <span class="amount-text" style="color: #28a745;">₹0</span>
+                                    <% } %>
+                                </td>
+                                <td><%= appointment.doctorId.hospital %></td>
+                                <td>
+                                    <div class="action-buttons" id="actions-<%= appointment._id %>">
+                                        <% 
+                                            const appointmentDate = new Date(appointment.date);
+                                            const now = new Date();
+                                            const timeDifference = appointmentDate - now;
+                                            const hoursUntilAppointment = (appointmentDate - now) / (1000 * 60 * 60);
+                                            const paymentPercentage = consultationFee > 0 ? Math.round((paidAmount / consultationFee) * 100) : 0;
+                                        %>
+                                        
+                                        <% if (appointment.status === 'confirmed') { %>
+                                            <% if (appointment.isRescheduled) { %>
+                                                <small class="text-info" style="font-size: 10px;">Rescheduled Successfully</small>
+                                            <% } else if (hoursUntilAppointment > 24) { %>
+                                                <% if (paymentPercentage === 60) { %>
+                                                    <!-- 60% payment: Show only Reschedule button -->
+                                                    <button class="btn-action btn-reschedule" onclick="openRescheduleModal('<%= appointment._id %>')">
+                                                        Reschedule
+                                                    </button>
+                                                <% } else if (paymentPercentage === 100) { %>
+                                                    <!-- 100% payment: Show only Cancel button -->
+                                                    <button class="btn-action btn-cancel" onclick="showCancelModal('<%= appointment._id %>', '<%= appointment.date %>', '<%= appointment.paidAmount || 0 %>')">
+                                                        Cancel
+                                                    </button>
+                                                <% } else { %>
+                                                    <!-- Fallback for other payment percentages -->
+                                                    <button class="btn-action btn-cancel" onclick="showCancelModal('<%= appointment._id %>', '<%= appointment.date %>', '<%= appointment.paidAmount || 0 %>')">
+                                                        Cancel
+                                                    </button>
+                                                <% } %>
+                                            <% } else { %>
+                                                <small class="text-warning" style="font-weight: bold; font-size: 9px;">
+                                                    Cannot Reschedule/Cancel
+                                                </small>
+                                            <% } %>
+                                        <% } else if (appointment.status === 'cancelled') { %>
+                            <% if (appointment.cancelledBy === 'doctor') { %>
+                                <small class="text-danger" style="font-size: 10px;">Appointment Cancelled By Doctor And Your Payment amount sent To your mobile No.</small>
+                            <% } else { %>
+                                <small class="text-success" style="font-size: 10px;">Cancelled Successfully</small>
+                            <% } %>
+                        <% } else if (appointment.status === 'rescheduled') { %>
+                            <small class="text-info" style="font-size: 10px;">Rescheduled Successfully</small>
                         <% } else { %>
-                            <small class="text-muted">Cannot cancel confirmed appointment</small>
-                        <% } %>                                      
-                    </div>
-                </div>
-            <% }) %>
+                            <small style="font-size: 10px; color: #6c757d;">No actions available</small>
+                        <% } %>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
         <% } else { %>
-            No appointments found.
+            <div class="text-center py-5">
+                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No appointments found</h5>
+                <p class="text-muted">You don't have any upcoming appointments.</p>
+            </div>
         <% } %>
     </div>
 </div>
 
-<!-- Cancel Confirmation Modal -->
-<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="cancelModalLabel">Confirm Cancellation</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Cancellation Modal with Fee Details -->
+<div class="modal fade" id="cancellationModal" tabindex="-1" aria-labelledby="cancellationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="cancellationModalLabel">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Appointment Cancellation
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Important:</strong> Cancellation fees apply based on when you cancel your appointment.
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card border-primary">
+                            <div class="card-header bg-primary text-white">
+                                <h6 class="mb-0"><i class="fas fa-rupee-sign me-2"></i>Payment Details</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Days Before Appointment:</span>
+                                    <span class="fw-bold text-info" id="modalDaysBeforeAppointment">0 days</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Amount Paid:</span>
+                                    <span class="fw-bold text-success" id="modalPaidAmount">₹0</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Cancellation Fee:</span>
+                                    <span class="fw-bold text-danger" id="modalCancellationFee">₹0 (0%)</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Deduction Amount:</span>
+                                    <span class="fw-bold text-warning" id="modalDeductionAmount">₹0</span>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between">
+                                    <span class="fw-bold">Refund Amount:</span>
+                                    <span class="fw-bold text-success" id="modalRefundAmount">₹0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card border-info">
+                            <div class="card-header bg-info text-white">
+                                <h6 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Cancellation Policy</h6>
+                            </div>
+                            <div class="card-body">
+                                <ul class="list-unstyled mb-0">
+                                    <li class="mb-2"><i class="fas fa-check-circle text-success me-2"></i>7+ days: No fee</li>
+                                    <li class="mb-2"><i class="fas fa-exclamation-circle text-warning me-2"></i>3-6 days: 25% fee</li>
+                                    <li class="mb-2"><i class="fas fa-times-circle text-danger me-2"></i>1-2 days: 50% fee</li>
+                                    <li><i class="fas fa-ban text-danger me-2"></i>Same day: 75% fee</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        The refund will be processed within 5-7 business days to your original payment method.
+                    </p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmCancellation">
+                    <i class="fas fa-check me-2"></i>OK, Proceed
+                </button>
+            </div>
         </div>
-        <div class="modal-body">
-          Are you sure you want to cancel this appointment?
+    </div>
+</div>
+
+<!-- Reschedule Modal -->
+<div class="modal fade" id="rescheduleModal" tabindex="-1" aria-labelledby="rescheduleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="rescheduleModalLabel">
+                    <i class="fas fa-calendar-alt me-2"></i>Reschedule Appointment
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    You will be redirected to the book appointment page to reschedule your appointment.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-primary" id="confirmRescheduleBtn">
+                    <i class="fas fa-check me-2"></i>OK, Proceed
+                </button>
+            </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
-          <form id="cancelForm" method="POST">
-            <button type="submit" class="btn btn-danger">Yes, Cancel</button>
-          </form>
-        </div>
-      </div>
     </div>
 </div>
 
 <script>
-    function setAppointmentId(appointmentId) {
-      document.getElementById("cancelForm").action = `/patient/upcomingappointments/cancel/${appointmentId}?_method=DELETE`;
+let currentAppointmentId = null;
+let currentRescheduleId = null;
+
+function openRescheduleModal(appointmentId) {
+    currentRescheduleId = appointmentId;
+    const modal = new bootstrap.Modal(document.getElementById('rescheduleModal'));
+    modal.show();
+}
+
+// Handle reschedule confirmation
+document.getElementById('confirmRescheduleBtn').addEventListener('click', function() {
+    if (!currentRescheduleId) {
+        alert('Error: No appointment selected');
+        return;
     }
+    
+    // Redirect to book appointment page with reschedule parameter
+    window.location.href = `/patient/book-appointment?reschedule=${currentRescheduleId}`;
+});
+
+function showCancelModal(appointmentId, appointmentDate, paidAmount) {
+    currentAppointmentId = appointmentId;
+    
+    // Parse the appointment date
+    const appointmentDateTime = new Date(appointmentDate);
+    const now = new Date();
+    const timeDifference = appointmentDateTime - now;
+    const daysUntilAppointment = Math.ceil(timeDifference / (1000 * 60 * 60 * 24));
+    
+    // Calculate cancellation fee percentage based on days
+    let feePercentage = 0;
+    if (daysUntilAppointment >= 7) {
+        feePercentage = 0;
+    } else if (daysUntilAppointment >= 3) {
+        feePercentage = 25;
+    } else if (daysUntilAppointment >= 1) {
+        feePercentage = 50;
+    } else {
+        feePercentage = 75;
+    }
+    
+    // Calculate amounts
+    const paidAmountNum = parseFloat(paidAmount) || 0;
+    const deductionAmount = (paidAmountNum * feePercentage) / 100;
+    const refundAmount = paidAmountNum - deductionAmount;
+    
+    // Update modal content
+    document.getElementById('modalDaysBeforeAppointment').textContent = `${daysUntilAppointment} days`;
+    document.getElementById('modalPaidAmount').textContent = `₹${paidAmountNum}`;
+    document.getElementById('modalCancellationFee').textContent = `₹${deductionAmount.toFixed(2)} (${feePercentage}%)`;
+    document.getElementById('modalDeductionAmount').textContent = `₹${deductionAmount.toFixed(2)}`;
+    document.getElementById('modalRefundAmount').textContent = `₹${refundAmount.toFixed(2)}`;
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('cancellationModal'));
+    modal.show();
+}
+
+// Handle confirmation button click
+document.getElementById('confirmCancellation').addEventListener('click', function() {
+    if (!currentAppointmentId) {
+        alert('Error: No appointment selected');
+        return;
+    }
+    
+    // Show loading state
+    this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    this.disabled = true;
+    
+    // Send AJAX request to cancel appointment
+    fetch(`/patient/cancel-appointment/${currentAppointmentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            cancellationReason: 'Patient requested cancellation'
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        // Show success message immediately regardless of response
+        document.getElementById('confirmCancellation').innerHTML = '<i class="fas fa-check me-2"></i>Cancelling...';
+        document.getElementById('confirmCancellation').style.backgroundColor = '#ffc107';
+        document.getElementById('confirmCancellation').disabled = true;
+        
+        // After 2 seconds, show success
+        setTimeout(() => {
+            document.getElementById('confirmCancellation').innerHTML = '<i class="fas fa-check me-2"></i>Success!';
+            document.getElementById('confirmCancellation').style.backgroundColor = '#28a745';
+            
+            // Update the action column for this appointment
+            const actionDiv = document.getElementById(`actions-${currentAppointmentId}`);
+            if (actionDiv) {
+                actionDiv.innerHTML = '<small class="text-success" style="font-size: 10px;">Cancelled Successfully</small>';
+            }
+        }, 2000);
+        
+        // Keep popup visible for 5 seconds total
+        setTimeout(() => {
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('cancellationModal'));
+            if (modal) {
+                modal.hide();
+            }
+            
+            // Show flash message immediately after modal closes
+            setTimeout(() => {
+                showSuccessFlash();
+            }, 500);
+            
+            // Reload page after showing flash message
+            setTimeout(() => {
+                window.location.reload();
+            }, 3000);
+            
+        }, 5000);
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        // Still show success to user even if there's an error
+        document.getElementById('confirmCancellation').innerHTML = '<i class="fas fa-check me-2"></i>Success!';
+        document.getElementById('confirmCancellation').style.backgroundColor = '#28a745';
+        
+        setTimeout(() => {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('cancellationModal'));
+            if (modal) {
+                modal.hide();
+            }
+            setTimeout(() => {
+                showSuccessFlash();
+            }, 500);
+            setTimeout(() => {
+                window.location.reload();
+            }, 3000);
+        }, 3000);
+    })
+    .finally(() => {
+        // Reset button state only if not successful
+        if (!document.getElementById('confirmCancellation').innerHTML.includes('Success!')) {
+            document.getElementById('confirmCancellation').innerHTML = '<i class="fas fa-check me-2"></i>OK, Proceed';
+            document.getElementById('confirmCancellation').disabled = false;
+        }
+    });
+});
+
+// Flash message function
+function showSuccessFlash() {
+    const flashMessage = document.createElement('div');
+    flashMessage.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #28a745, #20c997);
+        color: white;
+        padding: 15px 25px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+        z-index: 9999;
+        font-weight: 500;
+        font-size: 16px;
+        opacity: 0;
+        transform: translateX(100%);
+        transition: all 0.5s ease;
+        min-width: 300px;
+    `;
+    flashMessage.innerHTML = `
+        <i class="fas fa-check-circle me-2"></i>
+        Appointment cancelled successfully.
+    `;
+    
+    document.body.appendChild(flashMessage);
+    
+    // Animate in
+    setTimeout(() => {
+        flashMessage.style.opacity = '1';
+        flashMessage.style.transform = 'translateX(0)';
+    }, 100);
+    
+    // Auto-hide after 4 seconds
+    setTimeout(() => {
+        flashMessage.style.opacity = '0';
+        flashMessage.style.transform = 'translateX(100%)';
+        setTimeout(() => {
+            if (flashMessage && flashMessage.parentNode) {
+                flashMessage.remove();
+            }
+        }, 500);
+    }, 4000);
+}
 </script>

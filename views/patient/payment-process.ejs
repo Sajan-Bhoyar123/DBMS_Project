@@ -1,0 +1,322 @@
+<%- layout("./layouts/patientboilerplate") %>
+
+<!-- Flash Messages -->
+<%- include("../includes/flash") %>
+
+<div class="container">
+    <div class="payment-process-container">
+        <div class="payment-header">
+            <h2><i class="fas fa-credit-card"></i> Complete Payment to Book Appointment</h2>
+            <p class="text-muted">Your appointment will be confirmed only after successful payment</p>
+        </div>
+
+        <div class="booking-summary">
+            <h4>📅 Booking Summary</h4>
+            <div class="summary-card">
+                <p><strong>Doctor:</strong> Dr. <%= doctor.username %></p>
+                <p><strong>Date:</strong> <%= new Date(booking.date).toLocaleDateString() %></p>
+                <p><strong>Time:</strong> <%= booking.timeSlot %></p>
+                <p><strong>Reason:</strong> <%= booking.reason %></p>
+                <p><strong>Consultation Fee:</strong> ₹<%= booking.consultationFee %></p>
+            </div>
+        </div>
+
+        <div class="payment-options-section">
+            <h4>💳 Payment Required</h4>
+            
+            <% if (booking.paymentType === 'advance') { %>
+                <div class="payment-option selected">
+                    <div class="option-header">
+                        <h5><i class="fas fa-clock"></i> Advance Payment (60%) - Auto-Confirmed!</h5>
+                        <span class="amount">₹<%= booking.paymentAmount %></span>
+                    </div>
+                    <p>Pay 60% now, remaining ₹<%= booking.consultationFee - booking.paymentAmount %> after consultation. Your appointment will be automatically confirmed!</p>
+                    <button class="btn btn-warning btn-lg" onclick="processPayment('<%= booking.paymentAmount %>', 'advance')">
+                        Pay Advance ₹<%= booking.paymentAmount %>
+                    </button>
+                </div>
+            <% } else { %>
+                <div class="payment-option selected">
+                    <div class="option-header">
+                        <h5><i class="fas fa-credit-card"></i> Full Payment</h5>
+                        <span class="amount">₹<%= booking.consultationFee %></span>
+                    </div>
+                    <p>Complete payment for the consultation - Auto-confirmed!</p>
+                    <button class="btn btn-primary btn-lg" onclick="processPayment('<%= booking.consultationFee %>', 'full')">
+                        Pay Full Amount ₹<%= booking.consultationFee %>
+                    </button>
+                </div>
+            <% } %>
+        </div>
+
+        <div class="payment-actions">
+            <a href="/patient/bookappointment/<%= doctor._id %>" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Booking Form
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Include Razorpay checkout script -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+async function processPayment(amount, paymentType) {
+    try {
+        // 1. Create order on backend
+        const res = await fetch('/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                amount: parseInt(amount), 
+                paymentType: paymentType
+            })
+        });
+
+        const { success, order, error } = await res.json();
+        if (!success) {
+            alert(error || 'Could not initiate payment.');
+            window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+            return;
+        }
+
+        // 2. Configure Razorpay checkout
+        const paymentDescription = paymentType === 'advance' ? 'Advance Payment (60%)' : 'Full Payment';
+        
+        const options = {
+            key: '<%= razorpayKeyId %>',
+            amount: order.amount,
+            currency: order.currency,
+            name: 'Aarogyam',
+            description: paymentDescription,
+            order_id: order.id,
+            handler: async function (response) {
+                // Process payment and create appointment
+                console.log('=== FRONTEND PAYMENT DEBUG ===');
+                console.log('Razorpay response:', response);
+                console.log('Payment type:', paymentType);
+                console.log('Amount:', amount);
+                console.log('Consultation fee:', '<%= booking.consultationFee %>');
+
+                const paymentData = {
+                    ...response,
+                    paymentType: paymentType,
+                    amount: parseInt(amount),
+                    consultationFee: parseInt('<%= booking.consultationFee %>')
+                };
+                console.log('Sending payment data to backend:', paymentData);
+
+                const verifyRes = await fetch('/patient/process-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(paymentData)
+                });
+
+                console.log('Backend response status:', verifyRes.status);
+                const verifyData = await verifyRes.json();
+                console.log('Backend response data:', verifyData);
+
+                if (verifyData.success) {
+                    // Show success state on current page
+                    console.log('Payment successful, showing success state');
+                    setTimeout(() => {
+                        showPaymentSuccess(paymentType, amount);
+                    }, 500);
+                } else {
+                    console.error('Payment verification failed:', verifyData.error);
+                    alert('Payment verification failed: ' + (verifyData.error || 'Unknown error'));
+                    window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+                }
+            },
+            theme: { color: '#1A73E8' },
+            method: {
+                upi: true,
+                card: true,
+                netbanking: true,
+                wallet: true
+            }
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response) {
+            alert('Payment failed: ' + response.error.description);
+            window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+        });
+        rzp.open();
+    } catch (error) {
+        alert('Error processing payment: ' + error.message);
+        window.location.href = '/patient/bookappointment/<%= doctor._id %>';
+    }
+}
+
+function showPaymentSuccess(paymentType, amount) {
+    console.log('showPaymentSuccess called with:', paymentType, amount);
+    
+    // Hide payment section and show success state
+    const paymentSection = document.querySelector('.payment-options-section');
+    if (paymentSection) {
+        paymentSection.style.display = 'none';
+        console.log('Payment section hidden');
+    }
+    
+    // Update page header
+    const headerH2 = document.querySelector('.payment-header h2');
+    const headerP = document.querySelector('.payment-header p');
+    
+    if (headerH2) {
+        headerH2.innerHTML = '<i class="fas fa-check-circle text-success"></i> Payment Successful!';
+        console.log('Header updated');
+    }
+    if (headerP) {
+        headerP.textContent = 'Your appointment has been successfully booked';
+    }
+    
+    // Show success message
+    const container = document.querySelector('.payment-process-container');
+    if (container) {
+        const successAlert = document.createElement('div');
+        successAlert.className = 'alert alert-success alert-dismissible fade show';
+        successAlert.style.cssText = 'border-radius: 15px; box-shadow: 0 4px 20px rgba(40, 167, 69, 0.4); border: none; background: linear-gradient(135deg, #28a745, #20c997); color: white; margin-bottom: 20px;';
+        successAlert.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <div style="background: rgba(255,255,255,0.2); border-radius: 50%; padding: 10px; min-width: 50px; height: 50px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-check-circle" style="font-size: 24px;"></i>
+                </div>
+                <div style="flex: 1;">
+                    <b style="font-size: 18px; display: block; margin-bottom: 5px;">🎉 Appointment Booked Successfully!</b>
+                    <p style="margin: 0; font-size: 15px; line-height: 1.4;">
+                        Payment of ₹${amount} completed successfully. Your appointment is confirmed!
+                    </p>
+                </div>
+            </div>
+        `;
+        
+        // Insert success message after header
+        const bookingSummary = document.querySelector('.booking-summary');
+        if (bookingSummary) {
+            container.insertBefore(successAlert, bookingSummary);
+            console.log('Success alert added');
+        }
+    }
+    
+    // Create success payment display
+    const successPaymentSection = document.createElement('div');
+    successPaymentSection.className = 'payment-success-section';
+    successPaymentSection.innerHTML = `
+        <h4>💳 Payment Completed</h4>
+        <div class="payment-option completed">
+            <div class="option-header">
+                <h5><i class="fas fa-check-circle text-success"></i> ${paymentType === 'advance' ? 'Advance Payment (60%)' : 'Full Payment'}</h5>
+                <span class="amount text-success">₹${amount}</span>
+            </div>
+            <p>${paymentType === 'advance' ? 'Successfully paid ₹' + amount + ', remaining ₹' + (parseInt('<%= booking.consultationFee %>') - parseInt(amount)) + ' after consultation' : 'Full payment completed successfully'}</p>
+            <button class="btn btn-success btn-lg" disabled>
+                <i class="fas fa-check"></i> Successfully Paid ₹${amount}
+            </button>
+        </div>
+    `;
+    
+    // Replace payment options with success display
+    const bookingSummaryElement = document.querySelector('.booking-summary');
+    if (bookingSummaryElement) {
+        bookingSummaryElement.insertAdjacentElement('afterend', successPaymentSection);
+        console.log('Success payment section added');
+    }
+    
+    // Update action button
+    const actionDiv = document.querySelector('.payment-actions');
+    if (actionDiv) {
+        actionDiv.innerHTML = `
+            <a href="/patient/upcomingappointments" class="btn btn-primary btn-lg">
+                <i class="fas fa-calendar-check"></i> See Appointment
+            </a>
+        `;
+        console.log('Action button updated');
+    }
+}
+</script>
+
+<style>
+.payment-process-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.payment-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.booking-summary {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 30px;
+}
+
+.summary-card {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.payment-options-section {
+    margin-bottom: 30px;
+}
+
+.payment-option {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+    transition: all 0.3s;
+}
+
+.payment-option.selected {
+    border-color: #007bff;
+    box-shadow: 0 4px 15px rgba(0,123,255,0.1);
+}
+
+.option-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.amount {
+    font-size: 24px;
+    font-weight: bold;
+    color: #28a745;
+}
+
+.payment-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.payment-actions .btn {
+    min-width: 150px;
+}
+
+.payment-success-section {
+    margin-bottom: 30px;
+}
+
+.payment-option.completed {
+    background: #f8f9fa;
+    border-color: #28a745;
+    box-shadow: 0 4px 15px rgba(40, 167, 69, 0.1);
+}
+
+.payment-option.completed .btn:disabled {
+    opacity: 1;
+    background-color: #28a745;
+    border-color: #28a745;
+}
+</style>

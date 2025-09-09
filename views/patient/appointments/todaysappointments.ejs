@@ -115,58 +115,255 @@
             </div>
         </form>
     
-    <div class="appointments-container mt-3 table-responsive">
-        <h5>Appointments</h5>
+    <!-- Modern Table Styling -->
+    <style>
+        .appointments-table-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .appointments-table-container h5 {
+            color: white;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .table-scroll {
+            overflow-x: auto;
+            border-radius: 10px;
+            background: white;
+        }
+        .appointments-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table thead {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .appointments-table thead th {
+            padding: 15px 12px;
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            min-width: 120px;
+        }
+        .appointments-table tbody tr {
+            transition: all 0.3s ease;
+        }
+        .appointments-table tbody tr:nth-child(even) {
+            background-color: #f8f9ff;
+        }
+        .appointments-table tbody tr:hover {
+            background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+            transform: scale(1.01);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table td {
+            padding: 15px 12px;
+            text-align: center;
+            border-bottom: 1px solid #e0e6ed;
+            vertical-align: middle;
+            font-size: 13px;
+        }
+        .patient-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .patient-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #4facfe;
+        }
+        .patient-details h6 {
+            margin: 0;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .status-confirmed { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-rejected { background: #f8d7da; color: #721c24; }
+        .status-cancelled { background: #f1f3f4; color: #5f6368; }
+        .payment-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .payment-paid { background: #d4edda; color: #155724; }
+        .payment-pending { background: #fff3cd; color: #856404; }
+        .amount-text {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn-action {
+            padding: 4px 8px;
+            font-size: 10px;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-reschedule { background: #17a2b8; color: white; }
+        .btn-cancel { background: #dc3545; color: white; }
+        .btn-action:hover { transform: translateY(-2px); }
+    </style>
 
-        <% if (appointments && appointments.length > 0) { %> 
-            <% appointments.forEach(appointment => { %>
-                <div class="appointment-card">
-                    <div class="doctor-info">
-                        <div>
-                            <strong><%= appointment.doctorId.username %></strong> <br>
-                            <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor Image">
-                        </div>
-                        <div>
-                            <strong>Specialization</strong> <br>
-                            <small><%= appointment.doctorId.specialization %></small>
-                        </div>
-                    </div>
-                    <div>
-                        <strong>Date</strong> <br>
-                        <small><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></small>
-                    </div>
-                    <div>
-                        <strong>Time</strong> <br>
-                        <small><%= appointment.timeSlot %></small>
-                    </div>
-                    <div>
-                        <strong>Reason</strong> <br>
-                        <small><%= appointment.reason %></small>
-                    </div>
-                    <div>
-                        <strong>Contact</strong> <br>
-                        <small><%= appointment.doctorId.phone %></small>
-                    </div>
-                    <div>
-                        <strong>Status</strong> <br>
-                        <small><%= appointment.status %></small>
-                    </div>
-                    <div>
-                        <strong>Location</strong> <br>
-                        <small><%= appointment.doctorId.hospital %></small>
-                    </div>
-                    <div class="actions">
-                        <strong>Action</strong> <br>
-                        <% if (appointment.status !== 'confirmed') { %>
-                            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelModal" onclick="setAppointmentId('<%= appointment._id %>')">Cancel</button>
-                        <% } else { %>
-                            <small class="text-muted">Cannot cancel confirmed appointment</small>
-                        <% } %>                                      
-                    </div>
-                </div>
-            <% }) %>
+    <div class="appointments-table-container">
+        <h5><i class="fas fa-calendar-day"></i> Today's Appointments</h5>
+
+        <% if (appointments && appointments.length > 0) { %>
+            <div class="table-scroll">
+                <table class="appointments-table">
+                    <thead>
+                        <tr>
+                            <th>Patient Info</th>
+                            <th>Specialization</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Reason</th>
+                            <th>Contact</th>
+                            <th>Booking Status</th>
+                            <th>Payment Status</th>
+                            <th>Doctor Fees</th>
+                            <th>Paid Amount</th>
+                            <th>Remaining Amount</th>
+                            <th>Location</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% appointments.forEach(appointment => { %>
+                            <% 
+                                // Calculate payment details once - use doctor's actual consultation fee
+                                const consultationFee = appointment.doctorId.consultantFees;
+                                const paidAmount = appointment.paidAmount || 0;
+                                const remainingAmount = consultationFee - paidAmount;
+                                const percentage = consultationFee > 0 ? Math.round((paidAmount / consultationFee) * 100) : 0;
+                            %>
+                            <tr>
+                                <td>
+                                    <div class="patient-info">
+                                        <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor" class="patient-avatar">
+                                        <div class="patient-details">
+                                            <h6><%= appointment.doctorId.username %></h6>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><%= appointment.doctorId.specialization %></td>
+                                <td><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></td>
+                                <td><%= appointment.timeSlot %></td>
+                                <td><%= appointment.reason %></td>
+                                <td><%= appointment.doctorId.phone %></td>
+                                <td>
+                                    <span class="status-badge status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></span>
+                                    <% if (appointment.status === 'rejected' && appointment.notes && appointment.notes.includes('Auto-rejected')) { %>
+                                        <br><small style="color: #6c757d; font-style: italic;">(Auto-rejected)</small>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (paidAmount > 0) { %>
+                                        <% if (percentage >= 100) { %>
+                                            <span class="payment-badge payment-paid">Paid</span>
+                                        <% } else { %>
+                                            <span class="payment-badge payment-pending">Pending</span>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="payment-badge" style="background: #f1f3f4; color: #5f6368;">No Payment</span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <span class="amount-text" style="color: #007bff;">₹<%= consultationFee %></span>
+                                </td>
+                                <td>
+                                    <span class="amount-text">₹<%= paidAmount %></span>
+                                </td>
+                                <td>
+                                    <% if (remainingAmount > 0) { %>
+                                        <span class="amount-text" style="color: #ffc107;">₹<%= remainingAmount %></span>
+                                    <% } else { %>
+                                        <span class="amount-text" style="color: #28a745;">₹0</span>
+                                    <% } %>
+                                </td>
+                                <td><%= appointment.doctorId.hospital %></td>
+                                <td>
+                                    <div class="action-buttons" id="actions-<%= appointment._id %>">
+                            <% 
+                                const appointmentDate = new Date(appointment.date);
+                                const now = new Date();
+                                const hoursUntilAppointment = (appointmentDate - now) / (1000 * 60 * 60);
+                                const paymentType = appointment.paymentType;
+                            %>
+                            
+                                        <% if (appointment.status === 'cancelled') { %>
+                                            <% if (appointment.cancelledBy === 'doctor') { %>
+                                                <small class="text-danger" style="font-size: 10px;">Appointment Cancelled By Doctor And Your Payment amount sent To your mobile No.</small>
+                                            <% } else { %>
+                                                <small class="text-success" style="font-size: 10px;">Cancelled Successfully</small>
+                                            <% } %>
+                                        <% } else if (hoursUntilAppointment < 24) { %>
+                                            <small class="text-warning" style="font-weight: bold; font-size: 9px;">
+                                                Cannot Reschedule/Cancel
+                                            </small>
+                                        <% } else { %>
+                                            <% if (paymentType === 'advance' || (paidAmount > 0 && paidAmount < consultationFee)) { %>
+                                                <% if ((appointment.rescheduleCount || 0) < 3) { %>
+                                                    <button class="btn-action btn-reschedule" onclick="openRescheduleModal('<%= appointment._id %>')">
+                                                        Reschedule
+                                                    </button>
+                                                <% } else { %>
+                                                    <small style="font-size: 9px; color: #6c757d;">Max limit</small>
+                                                <% } %>
+                                            <% } else if (paymentType === 'full' || paidAmount >= consultationFee) { %>
+                                                <button class="btn-action btn-cancel" onclick="openCancelModal('<%= appointment._id %>')">
+                                                    Cancel
+                                                </button>
+                                            <% } else { %>
+                                                <small style="font-size: 9px; color: #6c757d;">No payment</small>
+                                            <% } %>
+                                        <% } %>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
         <% } else { %>
-            No appointments found.
+            <div class="text-center py-5">
+                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No appointments found</h5>
+                <p class="text-muted">You don't have any appointments today.</p>
+            </div>
         <% } %>
     </div>
 </div>
@@ -192,8 +389,250 @@
     </div>
 </div>
 
+<!-- Cancel Confirmation Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="cancelModalLabel">Confirm Cancellation</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="cancelModalBody">
+            Are you sure you want to cancel this appointment?
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
+          <button type="button" id="confirmCancelBtn" class="btn btn-danger">Yes, Cancel</button>
+        </div>
+      </div>
+    </div>
+</div>
+
+<!-- Reschedule Modal -->
+<div class="modal fade" id="rescheduleModal" tabindex="-1" aria-labelledby="rescheduleModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="rescheduleModalLabel">Reschedule Appointment</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="rescheduleForm">
+            <div class="mb-3">
+              <label for="newDate" class="form-label">New Date</label>
+              <input type="date" class="form-control" id="newDate" name="newDate" required>
+            </div>
+            <div class="mb-3">
+              <label for="newTimeSlot" class="form-label">New Time Slot</label>
+              <select class="form-control" id="newTimeSlot" name="newTimeSlot" required>
+                <option value="">Select time slot</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="confirmRescheduleBtn" class="btn btn-primary">Reschedule</button>
+        </div>
+      </div>
+    </div>
+</div>
+
 <script>
-    function setAppointmentId(appointmentId) {
-      document.getElementById("cancelForm").action = `/patient/todaysappointments/cancel/${appointmentId}?_method=DELETE`;
+let currentAppointmentId = null;
+
+// Load appointment options when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    const appointmentIds = [
+        <% if (appointments && appointments.length > 0) { %>
+            <% appointments.forEach((appointment, index) => { %>
+                '<%= appointment._id %>'<%= index < appointments.length - 1 ? ',' : '' %>
+            <% }); %>
+        <% } %>
+    ];
+    
+    appointmentIds.forEach(id => {
+        loadAppointmentOptions(id);
+    });
+});
+
+// Load appointment options from backend
+async function loadAppointmentOptions(appointmentId) {
+    try {
+        const response = await fetch(`/patient/appointment-options/${appointmentId}`);
+        const data = await response.json();
+        
+        const actionsDiv = document.getElementById(`actions-${appointmentId}`);
+        
+        if (data.success) {
+            let buttonsHtml = '';
+            
+            if (data.options.canCancel) {
+                buttonsHtml += `<button type="button" class="btn btn-danger btn-sm me-2" onclick="showCancelModal('${appointmentId}', ${JSON.stringify(data.options.refundInfo).replace(/"/g, '&quot;')})">Cancel</button>`;
+            }
+            
+            if (data.options.canReschedule) {
+                buttonsHtml += `<button type="button" class="btn btn-warning btn-sm" onclick="showRescheduleModal('${appointmentId}', '${data.options.doctorId}')">Reschedule</button>`;
+            }
+            
+            if (!data.options.canCancel && !data.options.canReschedule) {
+                buttonsHtml = `<small class="text-muted">${data.options.reason || 'No actions available'}</small>`;
+            }
+            
+            actionsDiv.innerHTML = buttonsHtml;
+        } else {
+            actionsDiv.innerHTML = '<small class="text-muted">No actions available</small>';
+        }
+    } catch (error) {
+        console.error('Error loading appointment options:', error);
+        document.getElementById(`actions-${appointmentId}`).innerHTML = '<small class="text-muted">Error loading options</small>';
     }
+}
+
+// Show cancel modal with refund information
+function showCancelModal(appointmentId, refundInfo) {
+    currentAppointmentId = appointmentId;
+    
+    let modalBody = 'Are you sure you want to cancel this appointment?';
+    
+    if (refundInfo) {
+        if (refundInfo.refundAmount > 0) {
+            modalBody += `<br><br><div class="alert alert-info">
+                <strong>Refund Information:</strong><br>
+                You will receive a refund of ₹${refundInfo.refundAmount} (${refundInfo.refundPercentage}% of paid amount).
+            </div>`;
+        } else if (refundInfo.deductionAmount > 0) {
+            modalBody += `<br><br><div class="alert alert-warning">
+                <strong>Cancellation Fee:</strong><br>
+                A cancellation fee of ₹${refundInfo.deductionAmount} will be deducted.
+            </div>`;
+        }
+    }
+    
+    document.getElementById('cancelModalBody').innerHTML = modalBody;
+    new bootstrap.Modal(document.getElementById('cancelModal')).show();
+}
+
+// Show reschedule modal
+function showRescheduleModal(appointmentId, doctorId) {
+    currentAppointmentId = appointmentId;
+    
+    // Set minimum date to tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById('newDate').min = tomorrow.toISOString().split('T')[0];
+    
+    // Clear previous selections
+    document.getElementById('newDate').value = '';
+    document.getElementById('newTimeSlot').innerHTML = '<option value="">Select time slot</option>';
+    
+    new bootstrap.Modal(document.getElementById('rescheduleModal')).show();
+}
+
+// Load available time slots when date changes
+document.getElementById('newDate').addEventListener('change', async function() {
+    const selectedDate = this.value;
+    const timeSlotSelect = document.getElementById('newTimeSlot');
+    
+    if (!selectedDate) {
+        timeSlotSelect.innerHTML = '<option value="">Select time slot</option>';
+        return;
+    }
+    
+    try {
+        // Get doctor ID from the appointment
+        const appointmentsData = <% if (appointments && appointments.length > 0) { %><%- JSON.stringify(appointments) %><% } else { %>[]<% } %>;
+        const appointment = appointmentsData.find(apt => apt._id === currentAppointmentId);
+        
+        if (!appointment) return;
+        
+        const response = await fetch(`/patient/available-slots/${appointment.doctorId._id}/${selectedDate}`);
+        const data = await response.json();
+        
+        timeSlotSelect.innerHTML = '<option value="">Select time slot</option>';
+        
+        if (data.success && data.slots.length > 0) {
+            data.slots.forEach(slot => {
+                if (slot.status === 'available') {
+                    timeSlotSelect.innerHTML += `<option value="${slot.time}">${slot.time}</option>`;
+                }
+            });
+        } else {
+            timeSlotSelect.innerHTML = '<option value="">No slots available</option>';
+        }
+    } catch (error) {
+        console.error('Error loading time slots:', error);
+        timeSlotSelect.innerHTML = '<option value="">Error loading slots</option>';
+    }
+});
+
+// Handle cancel confirmation
+document.getElementById('confirmCancelBtn').addEventListener('click', async function() {
+    if (!currentAppointmentId) return;
+    
+    try {
+        const response = await fetch(`/patient/cancel-appointment/${currentAppointmentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Appointment cancelled successfully!');
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    } catch (error) {
+        console.error('Error cancelling appointment:', error);
+        alert('Error cancelling appointment. Please try again.');
+    }
+    
+    bootstrap.Modal.getInstance(document.getElementById('cancelModal')).hide();
+});
+
+// Handle reschedule confirmation
+document.getElementById('confirmRescheduleBtn').addEventListener('click', async function() {
+    if (!currentAppointmentId) return;
+    
+    const newDate = document.getElementById('newDate').value;
+    const newTimeSlot = document.getElementById('newTimeSlot').value;
+    
+    if (!newDate || !newTimeSlot) {
+        alert('Please select both date and time slot.');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/patient/reschedule-appointment/${currentAppointmentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                newDate: newDate,
+                newTimeSlot: newTimeSlot
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Appointment rescheduled successfully!');
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    } catch (error) {
+        console.error('Error rescheduling appointment:', error);
+        alert('Error rescheduling appointment. Please try again.');
+    }
+    
+    bootstrap.Modal.getInstance(document.getElementById('rescheduleModal')).hide();
+});
 </script>

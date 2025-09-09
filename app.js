@@ -271,14 +271,40 @@ app.use('/api/notifications', notificationRoutes);
 
 app.post('/create-order', async (req, res) => {
   try {
-    const { amount } = req.body;
-    console.log(" Amount received:", amount);
+    const { amount, paymentType = 'full', billingId } = req.body;
+    console.log(" Amount received:", amount, "Payment type:", paymentType);
     console.log(" Razorpay Key ID:", process.env.RZP_KEY_ID);
+
+    // Validate payment type and amount for partial payments
+    if (billingId && paymentType !== 'full') {
+      const billing = await Billing.findById(billingId);
+      if (!billing) {
+        return res.status(404).json({ success: false, error: 'Billing record not found' });
+      }
+
+      if (paymentType === 'advance') {
+        const expectedAdvance = billing.calculateAdvanceAmount();
+        if (amount !== expectedAdvance) {
+          return res.status(400).json({ 
+            success: false, 
+            error: `Invalid advance amount. Expected: ₹${expectedAdvance}` 
+          });
+        }
+      } else if (paymentType === 'remaining') {
+        const expectedRemaining = billing.calculateRemainingAmount();
+        if (amount !== expectedRemaining) {
+          return res.status(400).json({ 
+            success: false, 
+            error: `Invalid remaining amount. Expected: ₹${expectedRemaining}` 
+          });
+        }
+      }
+    }
 
     const options = {
       amount: amount * 100,
       currency: 'INR',
-      receipt: `receipt_${Date.now()}`,
+      receipt: `receipt_${Date.now()}_${paymentType}`,
     };
     const order = await razorpay.orders.create(options);
 
@@ -293,7 +319,7 @@ app.post('/create-order', async (req, res) => {
 
 app.post('/verify-payment/:billingId', async (req, res) => {
  
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, paymentType = 'full', amount } = req.body;
  
   const hmac = crypto.createHmac('sha256', process.env.RZP_KEY_SECRET);
   hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
@@ -307,7 +333,16 @@ app.post('/verify-payment/:billingId', async (req, res) => {
       const billing = await Billing.findById(billingId);
       if (!billing) return res.status(404).json({ success: false, error: 'Billing record not found' });
 
-      billing.status = 'paid';
+      // Handle partial payment logic
+      const paymentAmount = amount || (paymentType === 'advance' ? billing.calculateAdvanceAmount() : billing.calculateRemainingAmount());
+      
+      billing.addPayment({
+        amount: paymentAmount,
+        paymentType,
+        transactionId: razorpay_payment_id,
+        paymentMethod: 'UPI' // Default, can be enhanced to detect actual method
+      });
+
       await billing.save();
 
       // Send payment confirmation notifications
@@ -322,14 +357,18 @@ app.post('/verify-payment/:billingId', async (req, res) => {
               billing.doctorId,
               {
                   transactionId: razorpay_payment_id,
-                  amount: billing.amount,
+                  amount: paymentAmount,
+                  totalAmount: billing.amount,
+                  paymentType: paymentType,
+                  remainingAmount: billing.remainingAmount,
                   date: new Date(),
                   doctorName: doctor ? doctor.username : 'Doctor',
                   patientName: patient ? patient.username : 'Patient',
                   appointmentDate: billing.appointmentDate,
                   timeSlot: billing.timeSlot,
                   invoiceNo: billing.invoiceNo,
-                  reason: billing.reason
+                  reason: billing.reason,
+                  status: billing.status
               }
           );
           console.log('Payment confirmation notifications sent:', result);
@@ -392,6 +431,20 @@ app.use((err, req, res, next) => {
 // Start notification scheduler
 schedulerService.startAllJobs();
 console.log('Notification scheduler started successfully');
+
+// Start payment reminder service
+const PaymentReminderService = require('./utils/paymentReminderService');
+PaymentReminderService.startPaymentReminders();
+
+// Manual payment reminder endpoint for testing
+app.post('/send-payment-reminder/:billingId', async (req, res) => {
+  try {
+    const result = await PaymentReminderService.sendImmediateReminder(req.params.billingId);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
 
 const PORT =  3000;
 app.listen(PORT, () => {

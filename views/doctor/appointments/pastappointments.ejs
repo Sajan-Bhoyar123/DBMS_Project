@@ -1,29 +1,11 @@
 <%- layout("./layouts/doctorboilerplate") %>
 
 <style>
+  body { background-color: #f8f9fa; }
+  
   .appointments-container {
     padding: 0px 20px;
   }
-  .appointments-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 10px;
-  }
-  .appointments-table th, .appointments-table td {
-    padding: 12px;
-    border-bottom: 1px solid #ddd;
-  }
-  .appointments-table th {
-    background-color: #f8f9fa;
-  }
-  .actions .btn {
-    margin-right: 5px;
-  }
-  .status-pending { color: #ffc107; font-weight: bold; }
-  .status-confirmed { color: #28a745; font-weight: bold; }
-  .status-rejected { color: #dc3545; font-weight: bold; }
-  .status-completed { color: #17a2b8; font-weight: bold; }
-  .status-cancelled { color: #6c757d; font-weight: bold; }
 
   .filter-container {
     background-color: #ffffff;
@@ -51,6 +33,85 @@
       margin-bottom: 10px;
     }
   }
+
+  /* Modern Table Styling */
+  .appointments-table-container {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 15px;
+    padding: 20px;
+    margin-top: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  }
+  
+  .appointments-table-container h5 {
+    color: white;
+    font-weight: 600;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  
+  .table-scroll {
+    overflow-x: auto;
+    border-radius: 10px;
+    background: white;
+  }
+  
+  .appointments-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  }
+  
+  .appointments-table thead {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  }
+  
+  .appointments-table thead th {
+    padding: 15px 12px;
+    color: white;
+    font-weight: 600;
+    text-align: center;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    min-width: 120px;
+  }
+  
+  .appointments-table tbody tr {
+    transition: all 0.3s ease;
+  }
+  
+  .appointments-table tbody tr:nth-child(even) {
+    background-color: #f8f9ff;
+  }
+  
+  .appointments-table tbody tr:hover {
+    background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+    transform: scale(1.01);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  }
+  
+  .appointments-table td {
+    padding: 15px 12px;
+    text-align: center;
+    border-bottom: 1px solid #e0e6ed;
+    vertical-align: middle;
+    font-size: 13px;
+  }
+
+  .actions .btn {
+    margin-right: 5px;
+  }
+  
+  .status-pending { color: #ffc107; font-weight: bold; }
+  .status-confirmed { color: #28a745; font-weight: bold; }
+  .status-rejected { color: #dc3545; font-weight: bold; }
+  .status-completed { color: #17a2b8; font-weight: bold; }
+  .status-cancelled { color: #6c757d; font-weight: bold; }
 </style>
 
 <div class="appointments-container container table-responsive">
@@ -100,7 +161,11 @@
     </form>
   </div>
 
-  <table class="appointments-table">
+  <div class="appointments-table-container">
+    <h5><i class="fas fa-history"></i> Past Appointments</h5>
+    
+    <div class="table-scroll">
+      <table class="appointments-table">
     <thead>
       <tr>
         <th>#</th>
@@ -108,15 +173,20 @@
         <th>Appointment Date</th>
         <th>Time Slot</th>
         <th>Gender</th>
+        <th>Reason</th>
         <th>Disease</th>
-        <th>Status</th>
+        <th>Appointment Status</th>
+        <th>Payment Status</th>
+        <th>Your Fees</th>
+        <th>Payment Paid</th>
+        <th>Payment Remaining</th>
         <th>Actions</th>
       </tr>
     </thead>
     <tbody>
       <% if (appointments.length === 0) { %>
         <tr>
-          <td colspan="8">No past appointments found.</td>
+          <td colspan="12">No past appointments found.</td>
         </tr>
       <% } else { %>
         <% appointments.forEach((appointment, idx) => { %>
@@ -126,14 +196,73 @@
             <td><%= new Date(appointment.date).toLocaleDateString() %></td>
             <td><%= appointment.timeSlot %></td>
             <td><%= appointment.patientId ? appointment.patientId.gender : "N/A" %></td>
+            <td><%= appointment.reason || "N/A" %></td>
             <td><%= appointment.disease || "N/A" %></td>
             <td class="status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></td>
+            <% 
+              // Calculate payment details
+              const consultationFee = appointment.doctorId ? appointment.doctorId.consultantFees : 0;
+              const paidAmount = appointment.paidAmount || 0;
+              const remainingAmount = consultationFee - paidAmount;
+              const paymentPercentage = consultationFee > 0 ? Math.round((paidAmount / consultationFee) * 100) : 0;
+            %>
+            <td>
+              <% if (paidAmount >= consultationFee) { %>
+                <span class="badge bg-success">Paid</span>
+              <% } else if (paidAmount > 0) { %>
+                <span class="badge bg-warning">Pending</span>
+              <% } else { %>
+                <span class="badge bg-secondary">No Payment</span>
+              <% } %>
+            </td>
+            <td>
+              <span class="fw-bold text-primary">₹<%= consultationFee %></span>
+            </td>
+            <td>
+              <span class="fw-bold text-success">₹<%= paidAmount %></span>
+            </td>
+            <td>
+              <% if (remainingAmount > 0) { %>
+                <span class="fw-bold text-warning">₹<%= remainingAmount %></span>
+              <% } else { %>
+                <span class="fw-bold text-success">₹0</span>
+              <% } %>
+            </td>
             <td class="actions">
               <div class="d-flex">
-                <% if (appointment.status === 'completed') { %>
-                  <a href="/doctor/appointments/edit/<%= appointment._id %>" class="btn btn-secondary">
-                    <i class="fa-solid fa-pen-to-square"></i> Edit
-                  </a>
+                <% if (appointment.status === 'confirmed' && hasAppointmentTimeStarted(appointment.date, appointment.timeSlot)) { %>
+                  <!-- After appointment time starts: Show Patient Not Come and Complete buttons -->
+                  <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#patientNotComeModal" onclick="setAppointmentId('<%= appointment._id %>', 'patient-not-come')">
+                    <i class="fa-solid fa-user-xmark"></i> Patient Not Come
+                  </button>
+                  <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#completeModal" onclick="setAppointmentId('<%= appointment._id %>', 'complete')">
+                    <i class="fa-solid fa-check-circle"></i> Complete
+                  </button>
+                <% } else if (appointment.status === 'completed') { %>
+                  <% if (!appointment.disease || !appointment.summary) { %>
+                    <!-- Show Add Details if no medical details added yet -->
+                    <a href="/doctor/appointments/addAppointmentDetails/<%= appointment._id %>" class="btn btn-success btn-sm me-2">
+                      <i class="fas fa-plus"></i> Add Detail
+                    </a>
+                    <a href="/doctor/appointments/editAppointmentDetails/<%= appointment._id %>" class="btn btn-primary btn-sm">
+                      <i class="fas fa-edit"></i> Edit Detail
+                    </a>
+                  <% } else { %>
+                    <!-- Show only Edit if details already added -->
+                    <a href="/doctor/appointments/editAppointmentDetails/<%= appointment._id %>" class="btn btn-primary btn-sm">
+                      <i class="fas fa-edit"></i> Edit Detail
+                    </a>
+                  <% } %>
+                <% } else if (appointment.status === 'not_done') { %>
+                  <span class="text-muted">Patient Not Come On Time.</span>
+                <% } else if (appointment.status === 'patient_not_come') { %>
+                  <span class="text-muted">Patient did not show up</span>
+                <% } else if (appointment.status === 'cancelled') { %>
+                  <% if (appointment.cancellationMessage) { %>
+                    <small class="text-muted"><%= appointment.cancellationMessage %></small>
+                  <% } else { %>
+                    <span class="text-muted">Cancelled by patient</span>
+                  <% } %>
                 <% } else { %>
                   <span class="text-muted">No actions available</span>
                 <% } %>
@@ -143,5 +272,125 @@
         <% }) %>
       <% } %>
     </tbody>
-  </table>
+      </table>
+    </div>
+  </div>
 </div>
+
+<!-- Patient Not Come Modal -->
+<div class="modal fade" id="patientNotComeModal" tabindex="-1" aria-labelledby="patientNotComeModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="patientNotComeModalLabel">Mark Patient Not Come</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to mark this appointment as "Patient Not Come"? This will update the appointment status and notify the patient.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="patientNotComeForm" method="POST">
+          <button type="submit" class="btn btn-warning">Yes, Patient Not Come</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Complete Appointment Modal -->
+<div class="modal fade" id="completeModal" tabindex="-1" aria-labelledby="completeModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="completeModalLabel">Complete Appointment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to mark this appointment as completed? You will be redirected to add prescription, medical reports, and billing details.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="completeForm" method="POST">
+          <button type="submit" class="btn btn-success">Yes, Complete Appointment</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function setAppointmentId(appointmentId, action) {
+    if (action === 'confirm') {
+      document.getElementById("confirmForm").action = `/doctor/appointments/confirm/${appointmentId}`;
+    } else if (action === 'reject') {
+      document.getElementById("rejectForm").action = `/doctor/appointments/reject/${appointmentId}`;
+    } else if (action === 'patient-not-come') {
+      document.getElementById("patientNotComeForm").action = `/doctor/appointments/patient-not-come/${appointmentId}`;
+    } else if (action === 'complete') {
+      document.getElementById("completeForm").action = `/doctor/appointments/complete/${appointmentId}`;
+    }
+  }
+
+  // Handle Patient Not Come AJAX submission
+  document.getElementById('patientNotComeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const form = e.target;
+    
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        // Close modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('patientNotComeModal'));
+        modal.hide();
+        
+        // Update the appointment row status and action
+        location.reload(); // Reload to show updated status
+      } else {
+        alert('Error: ' + data.message);
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      alert('An error occurred while updating the appointment.');
+    });
+  });
+
+  // Handle Complete Appointment AJAX submission
+  document.getElementById('completeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const form = e.target;
+    
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        // Close modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('completeModal'));
+        modal.hide();
+        
+        // Redirect to add appointment details page
+        window.location.href = `/doctor/appointments/addAppointmentDetails/${data.appointmentId}`;
+      } else {
+        alert('Error: ' + data.message);
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      alert('An error occurred while completing the appointment.');
+    });
+  });
+</script>

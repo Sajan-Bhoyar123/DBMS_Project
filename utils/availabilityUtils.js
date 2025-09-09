@@ -287,10 +287,10 @@ function validateAppointmentDate(appointmentDate) {
         };
     }
     
-    if (appointmentDateOnly > oneWeekFromToday) {
+    if (appointmentDateOnly >= oneWeekFromToday) {
         return {
             isValid: false,
-            message: "❌ You CANNOT book a date MORE THAN 1 WEEK from today! Please select a date within the next 7 days."
+            message: "❌ You CANNOT book a date MORE THAN 7 DAYS from today! Please select a date within the next 7 days."
         };
     }
     
@@ -346,7 +346,7 @@ function validateAppointmentTime(appointmentDate, timeSlot) {
 }
 
 /**
- * Get the maximum allowed booking date (1 week from today)
+ * Get the maximum allowed booking date (7 days from today)
  * @returns {string} - Date in YYYY-MM-DD format
  */
 function getMaxBookingDate() {

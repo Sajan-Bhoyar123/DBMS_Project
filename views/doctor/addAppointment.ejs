@@ -37,11 +37,26 @@
         border-radius: 5px;
     }
 
+    .readonly-field {
+        background-color: #f8f9fa;
+        border: 1px solid #e9ecef;
+        color: #6c757d;
+        cursor: not-allowed;
+    }
+
     .success-message {
         text-align: center;
         color: green;
         font-weight: bold;
         margin-top: 10px;
+    }
+
+    .billing-info {
+        background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        border-left: 4px solid #2196f3;
     }
 </style>
 
@@ -61,76 +76,127 @@
             <strong>Status:</strong> <%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %>
         </div>
     <% } %>
+
+    <% 
+        // Calculate remaining amount from billing
+        let remainingAmount = 0;
+        
+        // Get doctor's consultation fee
+        const doctorFee = appointment.doctorId?.consultantFees || 0;
+        
+        // Check if there's payment made by patient
+        if (appointment.paidAmount && appointment.paidAmount > 0) {
+            remainingAmount = doctorFee - appointment.paidAmount;
+        } else {
+            // No payment made yet, show full amount
+            remainingAmount = doctorFee;
+        }
+    %>
+
+    <% if (remainingAmount > 0) { %>
+        <div class="billing-info">
+            <h5><i class="fas fa-info-circle"></i> Payment Information</h5>
+            <p><strong>Remaining Amount to Collect:</strong> ₹<%= remainingAmount %></p>
+            <p><small class="text-muted">Patient has already paid ₹<%= appointment.paidAmount || 0 %>. Please collect the remaining amount.</small></p>
+        </div>
+    <% } else { %>
+        <div class="alert alert-success">
+            <i class="fas fa-check-circle"></i> <strong>Payment Complete!</strong> Patient has paid the full consultation fee. No additional billing required.
+        </div>
+    <% } %>
     
     <div class="appointment-form-container my-3">
+        <!-- Show success message if details were added -->
+        <% if (appointment.disease && appointment.summary) { %>
+            <div class="alert alert-success" role="alert">
+                <i class="fas fa-check-circle"></i> <strong>Details Added Successfully!</strong>
+                <br>This appointment now has complete medical details and billing information.
+            </div>
+        <% } %>
+        
         <form action="/doctor/appointments/addAppointmentDetails/<%= appointment._id %>" method="POST" enctype="multipart/form-data">
             <div class="form-group">
                 <label>Username</label>
-                <input type="text" name="patient[username]" required value="<%= appointment.patientId.username %>">
+                <input type="text" name="patient[username]" required value="<%= appointment.patientId.username %>" class="readonly-field" readonly>
             </div>
         
             <div class="row">
                 <div class="col-6 form-group">
                     <label>Email</label>
-                    <input type="email" name="patient[email]" value="<%= appointment.patientId.email %>" required>
+                    <input type="email" name="patient[email]" value="<%= appointment.patientId.email %>" required class="readonly-field" readonly>
                 </div>
         
                 <div class="col-6 form-group">
                     <label>Gender</label>
-                    <select name="patient[gender]" required>
+                    <select name="patient[gender]" required class="readonly-field" disabled>
                         <option value="male" <%= appointment.patientId.gender === "male" ? "selected" : "" %>>Male</option>
                         <option value="female" <%= appointment.patientId.gender === "female" ? "selected" : "" %>>Female</option>
                         <option value="other" <%= appointment.patientId.gender === "other" ? "selected" : "" %>>Other</option>
                     </select>
+                    <!-- Hidden input to ensure value is submitted -->
+                    <input type="hidden" name="patient[gender]" value="<%= appointment.patientId.gender %>">
                 </div>
             </div>
         
             <div class="form-group">
                 <label>Appointment Date</label>
-                <input type="date" name="patient[appointmentDate]" value="<%= appointment.date.toISOString().split('T')[0] %>" required>
+                <input type="date" name="patient[appointmentDate]" value="<%= appointment.date.toISOString().split('T')[0] %>" required class="readonly-field" readonly>
             </div>
         
             <div class="form-group">
                 <label>Time Slot</label>
-                <select name="patient[timeSlot]" required>
+                <select name="patient[timeSlot]" required class="readonly-field" disabled>
                     <option value="09:00-09:30" <%= appointment.timeSlot === "09:00-09:30" ? "selected" : "" %>>09:00 - 09:30 AM</option>
                     <option value="09:30-10:00" <%= appointment.timeSlot === "09:30-10:00" ? "selected" : "" %>>09:30 - 10:00 AM</option>
                     <option value="10:00-10:30" <%= appointment.timeSlot === "10:00-10:30" ? "selected" : "" %>>10:00 - 10:30 AM</option>
                     <option value="10:30-11:00" <%= appointment.timeSlot === "10:30-11:00" ? "selected" : "" %>>10:30 - 11:00 AM</option>
                 </select>
+                <!-- Hidden input to ensure value is submitted -->
+                <input type="hidden" name="patient[timeSlot]" value="<%= appointment.timeSlot %>">
             </div>
         
             <div class="form-group">
-                <label>Symptoms</label>
-                <textarea name="patient[symptoms]" placeholder="Describe symptoms" required></textarea>
+                <label>Symptoms *</label>
+                <textarea name="patient[symptoms]" placeholder="Describe symptoms" required><%= appointment.summary || '' %></textarea>
             </div>
         
             <div class="form-group">
-                <label>Disease</label>
-                <input type="text" required name="patient[disease]">
+                <label>Disease *</label>
+                <input type="text" required name="patient[disease]" value="<%= appointment.disease || '' %>">
             </div>
         
             <div class="form-group">
                 <label>Prescription</label>
-                <input type="file" name="patient[prescription]" required multiple>
+                <input type="file" name="patient[prescription]" multiple>
             </div>
         
             <div class="form-group">
                 <label>Medical Reports</label>
-                <input type="file" name="patient[medicalReports]"required multiple>
+                <input type="file" name="patient[medicalReports]" multiple>
             </div>
         
-            <div class="form-group">
-                <label>Upload Bill (PDF, Images, etc.)</label>
-                <input type="file" name="patient[bill]" required multiple>
-            </div>
+            <% if (remainingAmount > 0) { %>
+                <div class="form-group">
+                    <label>Upload Bill (PDF, Images, etc.)</label>
+                    <input type="file" name="patient[bill]" multiple>
+                </div>
 
-            <div class="form-group">
-                <label>Bill Amount</label>
-                <input type="text" required name="patient[billAmount]">
-            </div>
+                <div class="form-group">
+                    <label>Bill Amount *</label>
+                    <input type="number" name="patient[billAmount]" value="<%= remainingAmount %>" min="0" step="0.01" class="readonly-field" readonly>
+                    <small class="text-muted">Remaining amount to be collected from patient (auto-calculated)</small>
+                </div>
+            <% } else { %>
+                <!-- Hidden inputs for cases where no billing is needed -->
+                <input type="hidden" name="patient[billAmount]" value="0">
+            <% } %>
         
-            <button class="btn btn-primary" type="submit">Save Appointment</button>
+            <% if (appointment.disease && appointment.summary) { %>
+                <button class="btn btn-success" type="submit">Update Details</button>
+                <a href="/doctor/appointments" class="btn btn-secondary ms-2">Back to Appointments</a>
+            <% } else { %>
+                <button class="btn btn-primary" type="submit">Save Appointment Details</button>
+            <% } %>
         </form>        
     </div>
 </div>

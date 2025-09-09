@@ -236,6 +236,61 @@ class SMSService {
             return { success: false, error: error.message };
         }
     }
+
+    // Send cancellation SMS
+    async sendCancellationSMS(phone, recipientName, otherPartyName, appointmentDate, timeSlot, cancelledBy, refundCalculation) {
+        try {
+            const templateData = {
+                recipientName,
+                otherPartyName,
+                appointmentDate,
+                timeSlot,
+                cancelledBy,
+                refundAmount: refundCalculation.refundAmount,
+                deductionAmount: refundCalculation.deductionAmount
+            };
+
+            const message = NotificationTemplates.getSMSTemplate('appointment_cancelled', templateData);
+            
+            await this.client.messages.create({
+                body: message,
+                from: this.fromNumber,
+                to: phone
+            });
+
+            return { success: true, message: 'Cancellation SMS sent successfully' };
+        } catch (error) {
+            console.error('Error sending cancellation SMS:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Send reschedule SMS
+    async sendRescheduleSMS(phone, recipientName, otherPartyName, originalDate, originalTimeSlot, newDate, newTimeSlot) {
+        try {
+            const templateData = {
+                recipientName,
+                otherPartyName,
+                originalDate,
+                originalTimeSlot,
+                newDate,
+                newTimeSlot
+            };
+
+            const message = NotificationTemplates.getSMSTemplate('appointment_rescheduled', templateData);
+            
+            await this.client.messages.create({
+                body: message,
+                from: this.fromNumber,
+                to: phone
+            });
+
+            return { success: true, message: 'Reschedule SMS sent successfully' };
+        } catch (error) {
+            console.error('Error sending reschedule SMS:', error);
+            return { success: false, error: error.message };
+        }
+    }
 }
 
 module.exports = new SMSService();

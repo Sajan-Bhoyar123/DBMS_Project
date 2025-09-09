@@ -4,33 +4,38 @@ const multer = require("multer");
 const path = require("path");
 const doctorController = require("../controllers/doctor");
 const AIService = require('../utils/aiService');
+const { isAuthenticated } = require("../middleware");
 
 // Configure multer for uploads
 const storage = require("../cloudConfig.js").storage;
 const upload = multer({ storage });
 
 // GET routes
-router.get("/dashboard", doctorController.dashboard);
-router.get("/availability", doctorController.availability);
-router.get("/appointments", doctorController.appointments);
-router.get("/pastappointments", doctorController.pastAppointments);
-router.get("/todaysappointments", doctorController.todaysAppointments);
-router.get("/upcomingappointments", doctorController.upcomingAppointments);
-router.get("/filterdoctorappointments", doctorController.filterDoctorAppointments);
-router.get("/api/appointment-counts", doctorController.getFilteredAppointmentCounts);
-router.get("/patients", doctorController.patients);
-router.get("/patient/:id/healthrecords", doctorController.healthRecords);
-router.get("/:doctorId/patient/:patientId/prescriptions", doctorController.prescriptions);
-router.get("/calendar", doctorController.calendar);
+router.get("/dashboard", isAuthenticated, doctorController.dashboard);
+router.get("/availability", isAuthenticated, doctorController.availability);
+router.get("/appointments", isAuthenticated, doctorController.appointments);
+router.get("/pastappointments", isAuthenticated, doctorController.pastAppointments);
+router.get("/todaysappointments", isAuthenticated, doctorController.todaysAppointments);
+router.get("/upcomingappointments", isAuthenticated, doctorController.upcomingAppointments);
+router.get("/filterdoctorappointments", isAuthenticated, doctorController.filterDoctorAppointments);
+router.get("/api/appointment-counts", isAuthenticated, doctorController.getFilteredAppointmentCounts);
+router.get("/patients", isAuthenticated, doctorController.patients);
+router.get("/patient/:id/healthrecords", isAuthenticated, doctorController.healthRecords);
+router.get("/:doctorId/patient/:patientId/prescriptions", isAuthenticated, doctorController.prescriptions);
+router.get("/calendar", isAuthenticated, doctorController.calendar);
 
 // POST routes for availability management
-router.post("/availability", doctorController.updateAvailability);
+router.post("/availability", isAuthenticated, doctorController.updateAvailability);
+
+// Doctor cancellation route
+router.post("/cancel-appointment/:id", isAuthenticated, doctorController.cancelAppointment);
 
 // Combined routes using `router.route()`
 router
   .route("/appointments/addAppointmentDetails/:id")
-  .get(doctorController.renderAddAppointmentDetails)
+  .get(isAuthenticated, doctorController.renderAddAppointmentDetails)
   .post(
+    isAuthenticated,
     upload.fields([
       { name: "patient[prescription]", maxCount: 1 },
       { name: "patient[medicalReports]", maxCount: 5 },
@@ -41,8 +46,23 @@ router
 
 router
   .route("/appointments/edit/:id")
-  .get(doctorController.renderEditAppointment)
+  .get(isAuthenticated, doctorController.renderEditAppointment)
   .post(
+    isAuthenticated,
+    upload.fields([
+      { name: "patient[prescription]", maxCount: 1 },
+      { name: "patient[medicalReports]", maxCount: 5 },
+      { name: "patient[bill]", maxCount: 1 },
+    ]),
+    doctorController.editAppointment
+  );
+
+// Edit appointment details route
+router
+  .route("/appointments/editAppointmentDetails/:id")
+  .get(isAuthenticated, doctorController.renderEditAppointment)
+  .post(
+    isAuthenticated,
     upload.fields([
       { name: "patient[prescription]", maxCount: 1 },
       { name: "patient[medicalReports]", maxCount: 5 },
@@ -52,14 +72,14 @@ router
   );
 
 // POST-only routes
-router.post("/generate-certificate/:patientId", doctorController.generateCertificate);
-router.post("/appointments/confirm/:id", doctorController.confirmAppointment);
-router.post("/appointments/reject/:id", doctorController.rejectAppointment);
-router.post("/appointments/patient-not-come/:id", doctorController.markPatientNotCome);
-router.post("/appointments/complete/:id", doctorController.completeAppointment);
+router.post("/generate-certificate/:patientId", isAuthenticated, doctorController.generateCertificate);
+router.post("/appointments/confirm/:id", isAuthenticated, doctorController.confirmAppointment);
+router.post("/appointments/reject/:id", isAuthenticated, doctorController.rejectAppointment);
+router.post("/appointments/patient-not-come/:id", isAuthenticated, doctorController.markPatientNotCome);
+router.post("/appointments/complete/:id", isAuthenticated, doctorController.completeAppointment);
 
 // Chat routes
-router.get("/chat", async (req, res) => {
+router.get("/chat", isAuthenticated, async (req, res) => {
   try {
     const doctorId = req.user._id;
     const doctor = await require("../models/doctor").findById(doctorId);
@@ -95,5 +115,9 @@ router.post("/chat", async (req, res) => {
     });
   }
 });
+
+// Review routes for doctor dashboard
+router.get("/reviews", isAuthenticated, doctorController.reviewsDashboard);
+router.delete("/reviews/delete/:id", isAuthenticated, doctorController.deleteReview);
 
 module.exports = router;

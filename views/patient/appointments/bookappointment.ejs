@@ -1,5 +1,8 @@
 <%- layout("./layouts/patientboilerplate") %>
 
+<!-- Flash Messages -->
+<%- include("../../includes/flash") %>
+
 <style>
     body { background-color: #f8f9fa; }
     
@@ -46,7 +49,7 @@
 
 <div class="container">
     <div class="form-header">
-        <h2>Book an Appointment</h2>
+        <h2 id="pageTitle">Book an Appointment</h2>
     </div>
     
     <!-- Enhanced Validation Rules Display -->
@@ -55,7 +58,7 @@
         <ul class="mb-0">
             <li><strong>✅ ALLOWED:</strong> Today or any future date</li>
             <li><strong>❌ NOT ALLOWED:</strong> Past dates</li>
-            <li><strong>❌ NOT ALLOWED:</strong> Dates more than 1 week in advance</li>
+            <li><strong>❌ NOT ALLOWED:</strong> Dates more than 7 days in advance</li>
             <li><strong>⏰ SAME-DAY BOOKING:</strong> Can ONLY book if current time is AT LEAST 30 minutes BEFORE appointment time</li>
         </ul>
     </div>
@@ -119,7 +122,7 @@
                     <div id="dateWarningMessage"></div>
                 </div>
                 <small class="form-text text-muted">
-                    You can book appointments from today up to 1 week in advance. 
+                    You can book appointments from today up to 7 days in advance. 
                     Available time slots will update based on your selected date.
                 </small>
             </div>
@@ -138,22 +141,177 @@
                 <textarea name="patient[reason]" class="form-control" rows="3" required></textarea>
                 <div class="invalid-feedback">Please Enter Valid Reason</div>
             </div>
+
+            <div class="mb-3">
+                <label class="form-label">Payment Option</label>
+                <div class="alert alert-warning" role="alert">
+                    <strong>⚠️ Payment Required:</strong> You must complete payment to book an appointment.
+                </div>
+                <div class="payment-options">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="patient[paymentOption]" id="advancePayment" value="advance" checked>
+                        <label class="form-check-label" for="advancePayment">
+                            <strong>💰 Pay 60% Advance</strong>
+                            <small class="text-muted d-block">Secure your slot with advance payment - Auto-confirmed!</small>
+                            <small class="text-muted d-block">NOTE: -You can NOT cancle That appointment But You Can Reshedule It once when  You Try to Reschedule Before at least 1 day Ago From The Appointment Date!</small>
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="patient[paymentOption]" id="fullPayment" value="full">
+                        <label class="form-check-label" for="fullPayment">
+                            <strong>💳 Pay Full Amount</strong>
+                            <small class="text-muted d-block">Complete payment now - Auto-confirmed!</small>
+                            <small class="text-muted d-block">NOTE: -You can cancle That appointment But You Can NOT Reshedule It. You can Cancle Before at least 1 day Ago From The Appointment Date(We Deduct amount on based Day)!</small>
+                        </label>
+                    </div>
+                </div>
+            </div>
         
-            <button class="btn btn-primary" type="submit">Book Appointment</button>
+            <button class="btn btn-primary" type="submit" id="submitBtn">Book Appointment</button>
         </form>        
     </div>
 </div>
 
 <!-- Bootstrap Form Validation Script -->
 <script>
+    // Check if this is a reschedule request
+    const urlParams = new URLSearchParams(window.location.search);
+    const rescheduleId = urlParams.get('reschedule');
+    
+    if (rescheduleId) {
+        // This is a reschedule flow
+        document.getElementById('pageTitle').textContent = 'Reschedule Appointment';
+        document.getElementById('submitBtn').textContent = 'Reschedule Appointment';
+        document.getElementById('submitBtn').className = 'btn btn-warning';
+        
+        // Hide payment options for reschedule
+        const paymentSection = document.querySelector('.mb-3');
+        if (paymentSection && paymentSection.querySelector('.payment-options')) {
+            paymentSection.style.display = 'none';
+        }
+        
+        // Wait for DOM to be fully loaded before fetching data
+        setTimeout(() => {
+            // Fetch and populate existing appointment data
+            fetch(`/patient/get-appointment/${rescheduleId}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Appointment data received:', data); // Debug log
+                    if (data.success) {
+                        const appointment = data.appointment;
+                        // Auto-fill form fields (make them readonly except date, time, and mobile)
+                        const firstNameInput = document.querySelector('input[name="patient[firstName]"]');
+                        const lastNameInput = document.querySelector('input[name="patient[lastName]"]');
+                        const genderSelect = document.querySelector('select[name="patient[gender]"]');
+                        const emailInput = document.querySelector('input[name="patient[email]"]');
+                        const doctorSelect = document.querySelector('select[name="patient[doctorId]"]');
+                        const reasonTextarea = document.querySelector('textarea[name="patient[reason]"]');
+                        
+                        // Remove all required attributes and validation from form fields
+                        const allInputs = document.querySelectorAll('#appointmentForm input, #appointmentForm select, #appointmentForm textarea');
+                        allInputs.forEach(input => {
+                            input.removeAttribute('required');
+                            input.setCustomValidity('');
+                        });
+                        
+                        if (firstNameInput) {
+                            firstNameInput.value = appointment.patientName.split(' ')[0] || '';
+                            firstNameInput.readOnly = true;
+                        }
+                        
+                        if (lastNameInput) {
+                            lastNameInput.value = appointment.patientName.split(' ').slice(1).join(' ') || '';
+                            lastNameInput.readOnly = true;
+                        }
+                        
+                        if (genderSelect) {
+                            genderSelect.value = appointment.patientGender || '';
+                            genderSelect.disabled = true;
+                        }
+                        
+                        // Set mobile number (editable in reschedule mode)
+                        const mobileInput = document.querySelector('input[name="patient[mobile]"]');
+                        console.log('Mobile input found:', mobileInput);
+                        console.log('Patient phone from API:', appointment.patientPhone);
+                        if (mobileInput) {
+                            // Remove required attribute for mobile in reschedule mode
+                            mobileInput.removeAttribute('required');
+                            mobileInput.removeAttribute('pattern');
+                            if (appointment.patientPhone) {
+                                mobileInput.value = appointment.patientPhone;
+                                console.log('Mobile input value set to:', mobileInput.value);
+                            }
+                        }
+                        // Mobile field remains editable and optional for reschedule
+                        
+                        if (emailInput) {
+                            emailInput.readOnly = true;
+                        }
+                        
+                        if (doctorSelect) {
+                            doctorSelect.disabled = true;
+                        }
+                        
+                        if (reasonTextarea) {
+                            reasonTextarea.value = appointment.reason || '';
+                            reasonTextarea.readOnly = true;
+                        }
+                        
+                        // Disable HTML5 validation for reschedule form
+                        document.getElementById('appointmentForm').noValidate = true;
+                        
+                        // Add hidden field for reschedule ID
+                        const hiddenInput = document.createElement('input');
+                        hiddenInput.type = 'hidden';
+                        hiddenInput.name = 'rescheduleId';
+                        hiddenInput.value = rescheduleId;
+                        document.getElementById('appointmentForm').appendChild(hiddenInput);
+                        
+                        // Change form action for reschedule
+                        document.getElementById('appointmentForm').action = '/patient/reschedule-appointment';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching appointment data:', error);
+                });
+        }, 500);
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
         const form = document.getElementById("appointmentForm");
         form.addEventListener("submit", function (event) {
-            if (!form.checkValidity()) {
-                event.preventDefault();
-                event.stopPropagation();
+            // Check if this is a reschedule form
+            const isReschedule = urlParams.get('reschedule');
+            
+            if (isReschedule) {
+                // For reschedule, allow normal form submission
+                console.log('Reschedule form submitting normally...');
+                
+                const dateInput = document.querySelector('input[name="patient[appointmentDate]"]');
+                const timeSlotSelect = document.querySelector('select[name="patient[timeSlot]"]');
+                
+                console.log('Reschedule form data:', {
+                    date: dateInput ? dateInput.value : 'not found',
+                    timeSlot: timeSlotSelect ? timeSlotSelect.value : 'not found',
+                    formAction: form.action
+                });
+                
+                if (!dateInput || !dateInput.value || !timeSlotSelect || !timeSlotSelect.value) {
+                    event.preventDefault();
+                    alert('Please select both appointment date and time slot');
+                    return false;
+                }
+                
+                // Let form submit normally for reschedule
+                form.noValidate = true;
+            } else {
+                // Normal booking validation
+                if (!form.checkValidity()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add("was-validated");
             }
-            form.classList.add("was-validated");
         });
     });
 </script>
@@ -212,11 +370,11 @@
                 dateWarning.style.display = "block";
                 dateInput.setCustomValidity("❌ You CANNOT book a PAST DATE! Please select today or a future date.");
                 return false;
-            } else if (selectedDate > oneWeekFromToday) {
+            } else if (selectedDate >= oneWeekFromToday) {
                 const daysDiff = Math.ceil((selectedDate - oneWeekFromToday) / (1000 * 60 * 60 * 24));
-                dateWarningMessage.innerHTML = `You selected a date that is <strong>${daysDiff} day(s) beyond the 1-week limit</strong>. Please select a date within the next 7 days.`;
+                dateWarningMessage.innerHTML = `You selected a date that is <strong>${daysDiff} day(s) beyond the 7-day limit</strong>. Please select a date within the next 7 days.`;
                 dateWarning.style.display = "block";
-                dateInput.setCustomValidity("❌ You CANNOT book a date MORE THAN 1 WEEK from today! Please select a date within the next 7 days.");
+                dateInput.setCustomValidity("❌ You CANNOT book a date MORE THAN 7 DAYS from today! Please select a date within the next 7 days.");
                 return false;
             } else {
                 dateWarning.style.display = "none";

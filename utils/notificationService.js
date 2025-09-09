@@ -105,7 +105,10 @@ class NotificationService {
                 date: appointment.date,
                 timeSlot: appointment.timeSlot,
                 reason: appointment.reason || 'General consultation',
-                appointmentId: appointment._id
+                appointmentId: appointment._id,
+                paidAmount: appointment.paidAmount || 0,
+                totalFees: doctor.consultantFees,
+                consultationFee: doctor.consultantFees
             };
 
             // Create notifications in database
@@ -301,7 +304,7 @@ class NotificationService {
             // Update payment data with real information
             const realPaymentData = {
                 transactionId: paymentData.transactionId,
-                amount: billing.amount,
+                amount: paymentData.amount || billing.advanceAmount || billing.amount,
                 date: new Date(),
                 doctorName: doctor.username,
                 patientName: patient.username,
@@ -678,6 +681,205 @@ class NotificationService {
 
         } catch (error) {
             console.error('Error cleaning up old notifications:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Send cancellation notifications
+    async sendCancellationNotifications(appointmentId, patientId, doctorId, cancelledBy, refundCalculation, refundResult) {
+        try {
+            const appointment = await require('../models/appointment').findById(appointmentId);
+            const patient = await Patient.findById(patientId);
+            const doctor = await Doctor.findById(doctorId);
+
+            if (!appointment || !patient || !doctor) {
+                throw new Error('Missing appointment, patient, or doctor data');
+            }
+
+            const appointmentDate = new Date(appointment.date).toLocaleDateString();
+            const timeSlot = appointment.timeSlot;
+            
+            // Determine notification details based on who cancelled
+            const isPatientCancellation = cancelledBy === 'patient';
+            const isDoctorCancellation = cancelledBy === 'doctor';
+            
+            // Patient notification
+            const patientTitle = isPatientCancellation ? 
+                'Appointment Cancelled' : 
+                'Doctor Cancelled Your Appointment';
+            
+            let patientMessage = isPatientCancellation ?
+                `You have cancelled your appointment with Dr. ${doctor.username} on ${appointmentDate} at ${timeSlot}.` :
+                `Dr. ${doctor.username} has cancelled your appointment scheduled for ${appointmentDate} at ${timeSlot}.`;
+            
+            if (refundCalculation.refundAmount > 0) {
+                patientMessage += ` Refund of ₹${refundCalculation.refundAmount} has been processed.`;
+            } else if (refundCalculation.deductionAmount > 0) {
+                patientMessage += ` Cancellation fee of ₹${refundCalculation.deductionAmount} applies.`;
+            }
+
+            // Doctor notification
+            const doctorTitle = isDoctorCancellation ? 
+                'Appointment Cancelled' : 
+                'Patient Cancelled Appointment';
+            
+            const doctorMessage = isDoctorCancellation ?
+                `You have cancelled the appointment with ${patient.username} on ${appointmentDate} at ${timeSlot}.` :
+                `${patient.username} has cancelled their appointment scheduled for ${appointmentDate} at ${timeSlot}.`;
+
+            // Create notifications in database
+            await this.createNotification(
+                patientId, 'Patient', 'cancellation', patientTitle, patientMessage,
+                { appointmentId, cancelledBy, refundAmount: refundCalculation.refundAmount }
+            );
+
+            await this.createNotification(
+                doctorId, 'Doctor', 'cancellation', doctorTitle, doctorMessage,
+                { appointmentId, cancelledBy, patientName: patient.username }
+            );
+
+            // Send email notifications
+            await this.emailService.sendCancellationEmail(
+                patient.email, patient.username, doctor.username, 
+                appointmentDate, timeSlot, cancelledBy, refundCalculation
+            );
+
+            await this.emailService.sendCancellationEmail(
+                doctor.email, doctor.username, patient.username, 
+                appointmentDate, timeSlot, cancelledBy, refundCalculation
+            );
+
+            // Send SMS notifications
+            if (patient.phone) {
+                await this.smsService.sendCancellationSMS(
+                    patient.phone, patient.username, doctor.username,
+                    appointmentDate, timeSlot, cancelledBy, refundCalculation
+                );
+            }
+
+            if (doctor.phone) {
+                await this.smsService.sendCancellationSMS(
+                    doctor.phone, doctor.username, patient.username,
+                    appointmentDate, timeSlot, cancelledBy, refundCalculation
+                );
+            }
+
+        } catch (error) {
+            console.error('Error sending cancellation notifications:', error);
+            throw error;
+        }
+    }
+
+    // Send reschedule notifications
+    async sendRescheduleNotifications(appointmentId, patientId, doctorId, rescheduleDetails) {
+        try {
+            const patient = await Patient.findById(patientId);
+            const doctor = await Doctor.findById(doctorId);
+
+            if (!patient || !doctor) {
+                throw new Error('Missing patient or doctor data');
+            }
+
+            // Format dates properly
+            const originalDate = new Date(rescheduleDetails.originalDate).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'numeric',
+                year: 'numeric'
+            });
+            const newDate = new Date(rescheduleDetails.newDate).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'numeric',
+                year: 'numeric'
+            });
+            
+            const originalTimeSlot = rescheduleDetails.originalTimeSlot;
+            const newTimeSlot = rescheduleDetails.newTimeSlot;
+
+            // Patient notification
+            const patientMessage = `Your appointment with Dr. ${doctor.username} has been rescheduled from ${originalDate} at ${originalTimeSlot} to ${newDate} at ${newTimeSlot}.`;
+
+            // Doctor notification
+            const doctorMessage = `Appointment with ${patient.username} has been rescheduled from ${originalDate} at ${originalTimeSlot} to ${newDate} at ${newTimeSlot}.`;
+
+            // Create notifications in database
+            await this.createNotification(
+                patientId, 'Patient', 'reschedule', 'Appointment Rescheduled', patientMessage,
+                { appointmentId, originalDate, newDate, originalTimeSlot, newTimeSlot }
+            );
+
+            await this.createNotification(
+                doctorId, 'Doctor', 'reschedule', 'Appointment Rescheduled', doctorMessage,
+                { appointmentId, patientName: patient.username, originalDate, newDate }
+            );
+
+            // Send email notifications to patient
+            await this.emailService.sendRescheduleEmail(
+                patient.email, 
+                patient.username, 
+                doctor.username,
+                originalDate, 
+                originalTimeSlot, 
+                newDate, 
+                newTimeSlot,
+                patient.username, 
+                doctor.username
+            );
+
+            // Send email notifications to doctor
+            await this.emailService.sendRescheduleEmail(
+                doctor.email, 
+                doctor.username, 
+                patient.username,
+                originalDate, 
+                originalTimeSlot, 
+                newDate, 
+                newTimeSlot,
+                patient.username, 
+                doctor.username
+            );
+
+            // Send SMS notifications
+            if (patient.phone) {
+                await this.smsService.sendRescheduleSMS(
+                    patient.phone, patient.username, doctor.username,
+                    originalDate, originalTimeSlot, newDate, newTimeSlot
+                );
+            }
+
+            if (doctor.phone) {
+                await this.smsService.sendRescheduleSMS(
+                    doctor.phone, doctor.username, patient.username,
+                    originalDate, originalTimeSlot, newDate, newTimeSlot
+                );
+            }
+
+            console.log('Reschedule notifications sent successfully');
+
+        } catch (error) {
+            console.error('Error sending reschedule notifications:', error);
+            throw error;
+        }
+    }
+
+    // Send email using templates
+    async sendEmail(email, templateType, data) {
+        try {
+            const NotificationTemplates = require('./notificationTemplates');
+            
+            const subject = NotificationTemplates.getEmailSubject(templateType, data);
+            const htmlContent = NotificationTemplates.getEmailTemplate(templateType, data);
+            
+            await this.emailService.transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: email,
+                subject: subject,
+                html: htmlContent
+            });
+
+            console.log(`Email sent successfully to ${email} for ${templateType}`);
+            return { success: true, message: 'Email sent successfully' };
+        } catch (error) {
+            console.error(`Error sending email to ${email}:`, error);
             return { success: false, error: error.message };
         }
     }

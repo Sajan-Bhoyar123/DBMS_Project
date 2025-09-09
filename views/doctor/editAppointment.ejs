@@ -37,6 +37,12 @@
         border-radius: 5px;
     }
 
+    .readonly-field {
+        background-color: #f8f9fa !important;
+        cursor: not-allowed !important;
+        opacity: 0.7;
+    }
+
     .success-message {
         text-align: center;
         color: green;
@@ -64,81 +70,181 @@
     
     <div class="appointment-form-container my-3">
       <form action="/doctor/appointments/edit/<%= appointment._id %>" method="POST" enctype="multipart/form-data">
+        <!-- Username - Always Read-only -->
         <div class="form-group">
           <label>Username</label>
-          <input type="text" class="form-control" name="patient[username]" value="<%= appointment.patientId.username %>"/>
+          <input type="text" class="form-control readonly-field" name="patient[username]" value="<%= appointment.patientId.username %>" readonly/>
         </div>
       
         <div class="row">
+          <!-- Email - Always Read-only -->
           <div class="col-6">
             <div class="form-group">
               <label>Email</label>
-              <input type="email" class="form-control" name="patient[email]" value="<%= appointment.patientId.email %>"/>
+              <input type="email" class="form-control readonly-field" name="patient[email]" value="<%= appointment.patientId.email %>" readonly/>
             </div>
           </div>
       
+          <!-- Gender - Always Read-only -->
           <div class="col-6">
             <div class="form-group">
               <label>Gender</label>
-              <input type="text" class="form-control" name="patient[gender]" value="<%= appointment.patientId.gender %>"/>
+              <input type="text" class="form-control readonly-field" name="patient[gender]" value="<%= appointment.patientId.gender %>" readonly/>
             </div>
           </div>
         </div>
       
+        <!-- Appointment Date - Always Read-only -->
         <div class="form-group">
           <label>Appointment Date</label>
-          <input type="date" class="form-control" name="patient[appointmentDate]" value="<%= appointment.date.toISOString().split('T')[0] %>" />
+          <input type="date" class="form-control readonly-field" name="patient[appointmentDate]" value="<%= appointment.date.toISOString().split('T')[0] %>" readonly/>
         </div>
       
+        <!-- Time Slot - Always Read-only -->
         <div class="form-group">
           <label>Time Slot</label>
-          <input type="text" class="form-control" name="patient[timeSlot]" value="<%= appointment.timeSlot %>" />
+          <input type="text" class="form-control readonly-field" name="patient[timeSlot]" value="<%= appointment.timeSlot %>" readonly/>
         </div>
       
+        <!-- Symptoms - Always Editable -->
         <div class="form-group">
           <label>Symptoms:</label>
           <textarea class="form-control" name="patient[symptoms]"><%= appointment.summary %></textarea>
         </div>
       
+        <!-- Disease - Always Editable -->
         <div class="form-group">
           <label>Disease</label>
           <input type="text" class="form-control" name="patient[disease]" value="<%= appointment.disease %>" />
         </div>
       
+        <!-- Prescription - Always Editable -->
         <div class="form-group">
           <label>Prescription</label>
           <input type="file" class="form-control-file" name="patient[prescription]" />
           <% if (appointment.attachments.length > 0) { %>
-            <p>Current File: <a class="btn btn-success mt-3" target="_blank" href="<%= appointment.attachments[0] %>">View</a></p>
+            <%
+                // Ensure proper Cloudinary URL formatting for prescription
+                let prescriptionUrl = appointment.attachments[0];
+                const isPdf = prescriptionUrl.toLowerCase().includes('.pdf') || prescriptionUrl.toLowerCase().includes('pdf');
+                const isDoc = prescriptionUrl.toLowerCase().includes('.doc') || prescriptionUrl.toLowerCase().includes('.xls') || prescriptionUrl.toLowerCase().includes('.ppt');
+                
+                if (prescriptionUrl.includes('cloudinary.com')) {
+                    if (isPdf || isDoc) {
+                        prescriptionUrl = prescriptionUrl.replace('/upload/', '/upload/fl_attachment/');
+                    }
+                }
+            %>
+            <p>Current File: <a class="btn btn-success mt-3" target="_blank" href="<%= prescriptionUrl %>">View</a></p>
           <% } %>
         </div>
       
+        <!-- Medical Reports - Always Editable -->
         <div class="form-group">
           <label>Medical Reports</label>
           <input type="file" class="form-control-file" name="patient[medicalReports]" multiple />
           <% if (healthRecord.attachments.length > 0) { %>
             <p>Current Reports:
               <% healthRecord.attachments.forEach((report) => { %>
-                <a class="btn btn-success mt-3" target="_blank" href="<%= report %>">View</a>
+                <%
+                    // Ensure proper Cloudinary URL formatting for medical reports
+                    let reportUrl = report;
+                    const isPdfReport = report.toLowerCase().includes('.pdf') || report.toLowerCase().includes('pdf');
+                    const isDocReport = report.toLowerCase().includes('.doc') || report.toLowerCase().includes('.xls') || report.toLowerCase().includes('.ppt');
+                    
+                    if (report.includes('cloudinary.com')) {
+                        if (isPdfReport || isDocReport) {
+                            reportUrl = report.replace('/upload/', '/upload/fl_attachment/');
+                        }
+                    }
+                %>
+                <a class="btn btn-success mt-3" target="_blank" href="<%= reportUrl %>">View</a>
               <% }) %>
             </p>
           <% } %>
         </div>
-      
+
+        <% 
+        // Calculate remaining amount for conditional logic
+        let remainingAmount = 0;
+        if (billing && billing.remainingAmount !== undefined) {
+            remainingAmount = billing.remainingAmount;
+        } else if (billing && billing.amount && billing.advanceAmount) {
+            remainingAmount = billing.amount - billing.advanceAmount;
+        }
+        %>
+
+        <!-- Conditional Billing Invoice Section - Hide if remaining amount <= 0 -->
+        <% if (remainingAmount > 0) { %>
         <div class="form-group">
           <label>Billing Invoice</label>
           <input type="file" class="form-control-file" name="patient[bill]" />
           <% if (billing && billing.attachments.length > 0) { %>
-            <p>Current Bill: <a class="btn btn-success mt-3" target="_blank" href="<%= billing.attachments[0] %>">View</a></p>
+            <%
+                // Ensure proper Cloudinary URL formatting for billing
+                let billingUrl = billing.attachments[0];
+                const isPdfBill = billingUrl.toLowerCase().includes('.pdf') || billingUrl.toLowerCase().includes('pdf');
+                const isDocBill = billingUrl.toLowerCase().includes('.doc') || billingUrl.toLowerCase().includes('.xls') || billingUrl.toLowerCase().includes('.ppt');
+                
+                if (billingUrl.includes('cloudinary.com')) {
+                    if (isPdfBill || isDocBill) {
+                        billingUrl = billingUrl.replace('/upload/', '/upload/fl_attachment/');
+                    }
+                }
+            %>
+            <p>Current Bill: <a class="btn btn-success mt-3" target="_blank" href="<%= billingUrl %>">View</a></p>
           <% } %>
         </div>
 
+        <!-- Bill Amount Section - Read-only if remaining amount > 0 -->
         <div class="form-group">
           <label>Bill Amount</label>
-          <input type="text" class="form-control" name="patient[amount]" value="<%= billing.amount %>" />
+          <input type="text" class="form-control readonly-field" name="patient[amount]" value="<%= billing.amount %>" readonly/>
         </div>
+        <% } %>
+
+        <!-- Payment Status Alert - Show if advance paid and remaining amount > 0 -->
+        <% if (billing && billing.status === 'advance_paid' && remainingAmount > 0) { %>
+        <div class="alert alert-warning">
+          <h6><i class="fas fa-exclamation-triangle"></i> Payment Status</h6>
+          <p><strong>Advance Paid:</strong> ₹<%= billing.advanceAmount %></p>
+          <p><strong>Remaining Balance:</strong> ₹<%= remainingAmount %></p>
+          <button type="button" class="btn btn-warning btn-sm" onclick="sendPaymentReminder('<%= billing._id %>')">
+            <i class="fas fa-bell"></i> Send Payment Reminder
+          </button>
+        </div>
+        <% } %>
+
+        <!-- Success Message for Fully Paid Appointments -->
+        <% if (remainingAmount <= 0 && billing && billing.amount > 0) { %>
+        <div class="alert alert-success">
+          <h6><i class="fas fa-check-circle"></i> Payment Complete</h6>
+          <p><strong>Total Amount:</strong> ₹<%= billing.amount %></p>
+          <p><strong>Status:</strong> Fully Paid</p>
+        </div>
+        <% } %>
       
         <button type="submit" class="btn btn-primary">Update Appointment</button>
       </form>                
     </div>
 </div>
+
+<script>
+async function sendPaymentReminder(billingId) {
+  try {
+    const response = await fetch(`/send-payment-reminder/${billingId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+      alert('Payment reminder sent successfully!');
+    } else {
+      alert('Failed to send reminder: ' + result.error);
+    }
+  } catch (error) {
+    alert('Error sending reminder: ' + error.message);
+  }
+}
+</script>

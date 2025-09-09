@@ -3,11 +3,16 @@ const ExpressError = require("./utils/ExpressError"); // Update path if needed
 const Doctor = require("./models/doctor");
 
 module.exports.isAuthenticated = (req, res, next) => {
-  if (req.isAuthenticated()) {
-    console.log("Authentication done!");
+  console.log("Checking authentication...");
+  console.log("req.isAuthenticated():", req.isAuthenticated());
+  console.log("req.user:", req.user);
+  
+  if (req.isAuthenticated() && req.user && req.user._id) {
+    console.log("Authentication successful - User ID:", req.user._id);
     return next(); // User is logged in, proceed to the next middleware
   }
 
+  console.log("Authentication failed - redirecting to login");
   req.flash("danger", "Please log in to access this page.");
   res.redirect("/auth/login"); // Redirect to login if not authenticated
 }

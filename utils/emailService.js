@@ -239,11 +239,12 @@ class EmailService {
                     
                     <div style="background-color: white; padding: 15px; border-radius: 5px; margin: 20px 0;">
                         <h3>Payment Details:</h3>
+                        <p><strong>Patient:</strong> ${paymentData.patientName}</p>
+                        <p><strong>Doctor:</strong> Dr. ${paymentData.doctorName}</p>
                         <p><strong>Invoice No:</strong> ${paymentData.invoiceNo || 'N/A'}</p>
                         <p><strong>Transaction ID:</strong> ${paymentData.transactionId}</p>
                         <p><strong>Amount:</strong> ₹${paymentData.amount}</p>
                         <p><strong>Payment Date:</strong> ${new Date(paymentData.date).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                        <p><strong>Doctor:</strong> Dr. ${paymentData.doctorName}</p>
                     </div>
                     
                     <p>Thank you for using Aarogyam services!</p>
@@ -375,6 +376,79 @@ class EmailService {
                 </div>
             </div>
         `;
+    }
+
+    // Send cancellation email
+    async sendCancellationEmail(email, recipientName, otherPartyName, appointmentDate, timeSlot, cancelledBy, refundCalculation) {
+        try {
+            const isPatientCancellation = cancelledBy === 'patient';
+            const subject = isPatientCancellation ? 
+                'Appointment Cancelled - Aarogyam' : 
+                'Doctor Cancelled Your Appointment - Aarogyam';
+
+            const templateData = {
+                recipientName,
+                otherPartyName,
+                appointmentDate,
+                timeSlot,
+                cancelledBy,
+                refundAmount: refundCalculation.refundAmount,
+                deductionAmount: refundCalculation.deductionAmount,
+                refundPercentage: refundCalculation.refundPercentage,
+                isPatientCancellation
+            };
+
+            await this.transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: email,
+                subject: subject,
+                html: NotificationTemplates.getEmailTemplate('appointment_cancelled', templateData)
+            });
+
+            return { success: true, message: 'Cancellation email sent successfully' };
+        } catch (error) {
+            console.error('Error sending cancellation email:', error);
+            return { success: false, error: error.message };
+        }
+    }
+
+    // Send reschedule email
+    async sendRescheduleEmail(email, recipientName, otherPartyName, originalDate, originalTimeSlot, newDate, newTimeSlot, patientName, doctorName) {
+        try {
+            const templateData = {
+                recipientName,
+                otherPartyName,
+                originalDate,
+                originalTimeSlot,
+                newDate,
+                newTimeSlot,
+                patientName: patientName || recipientName,
+                doctorName: doctorName || otherPartyName,
+                rescheduledDate: new Date().toLocaleDateString('en-IN', { 
+                    weekday: 'long', 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                }),
+                rescheduledTime: new Date().toLocaleTimeString('en-IN', { 
+                    hour: '2-digit', 
+                    minute: '2-digit', 
+                    hour12: true 
+                })
+            };
+
+            await this.transporter.sendMail({
+                from: process.env.EMAIL_USER,
+                to: email,
+                subject: 'Appointment Rescheduled Successfully - Aarogyam',
+                html: NotificationTemplates.getEmailTemplate('appointment_rescheduled', templateData)
+            });
+
+            return { success: true, message: 'Reschedule email sent successfully' };
+        } catch (error) {
+            console.error('Error sending reschedule email:', error);
+            return { success: false, error: error.message };
+        }
     }
 }
 

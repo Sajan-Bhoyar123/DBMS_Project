@@ -7,6 +7,7 @@ const Patient = require("../models/patient");
 const Appointment = require("../models/appointment");
 const HealthRecord = require("../models/healthrecord");
 const Billing = require("../models/billing");
+const Review = require("../models/review");
 const ExpressError = require("../utils/ExpressError");
 const { canDoctorAddReports, canDoctorAcceptReject, canDoctorManageAppointmentDuringTime, hasAppointmentTimeStarted } = require("../utils/availabilityUtils");
 const notificationService = require("../utils/notificationService");
@@ -14,6 +15,12 @@ const notificationService = require("../utils/notificationService");
 // Render Doctor Dashboard
 module.exports.dashboard = async (req, res, next) => {
   try {
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
+    }
+    
     const doctor = await Doctor.findById(req.user._id);
     if (!doctor) {
       req.flash("error", "Doctor not found.");
@@ -467,6 +474,12 @@ module.exports.updateAvailability = async (req, res, next) => {
 // List all Appointments
 module.exports.appointments = async (req, res, next) => {
   try {
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
+    }
+    
     const doctorId = req.user._id;
     const appointments = await Appointment.find({ doctorId }).populate("patientId").populate("doctorId");
     const doctor = await Doctor.findById(doctorId);
@@ -504,9 +517,19 @@ module.exports.appointments = async (req, res, next) => {
 module.exports.renderAddAppointmentDetails = async (req, res, next) => {
   try {
     const appointmentId = req.params.id;
+    
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
+    }
+    
     const doctorId = req.user._id;
     const doctor = await Doctor.findById(doctorId);
-    const appointment = await Appointment.findById(appointmentId).populate("patientId");
+    const appointment = await Appointment.findById(appointmentId)
+      .populate("patientId")
+      .populate("doctorId");
+    
     if (!appointment) {
       req.flash("error", "Appointment not found.");
       return res.redirect("/doctor/appointments");
@@ -522,7 +545,6 @@ module.exports.renderAddAppointmentDetails = async (req, res, next) => {
     });
   } catch (err) {
     console.error("Error fetching appointment:", err);
-    req.flash("error", "Failed to load appointment details. Please try again.");
     res.redirect("/doctor/appointments");
   }
 };
@@ -679,17 +701,50 @@ module.exports.addAppointmentDetails = async (req, res, next) => {
     const appointmentId = req.params.id;
     const { username, email, gender, appointmentDate, timeSlot, symptoms, disease, billAmount } = req.body.patient;
 
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
+    }
+
     // Find the appointment by id
-    const appointment = await Appointment.findById(appointmentId);
+    const appointment = await Appointment.findById(appointmentId).populate('doctorId');
     if (!appointment) {
       req.flash("error", "Appointment not found.");
-      return res.redirect("/doctor/appointments");
+      return res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
+    }
+
+    // Validate required fields
+    if (!symptoms || !disease) {
+      req.flash("error", "Please fill in all required fields: symptoms and disease.");
+      return res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
     }
 
     // Check if doctor can add reports (appointment must be completed)
     if (!canDoctorAddReports(appointment)) {
       req.flash("error", "Cannot add appointment details. The appointment must be completed first.");
-      return res.redirect("/doctor/appointments");
+      return res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
+    }
+
+    // Calculate remaining amount and determine if billing is needed
+    let remainingAmount = 0;
+    let needsBilling = false;
+    
+    const doctorFee = appointment.doctorId?.consultantFees || 0;
+    
+    if (appointment.paidAmount && appointment.paidAmount > 0) {
+      remainingAmount = doctorFee - appointment.paidAmount;
+      needsBilling = remainingAmount > 0;
+    } else {
+      // No payment made yet, check if billAmount is provided
+      needsBilling = billAmount && parseFloat(billAmount) > 0;
+      remainingAmount = parseFloat(billAmount) || 0;
+    }
+
+    // Validate bill amount only if billing is needed
+    if (needsBilling && (!billAmount || parseFloat(billAmount) <= 0)) {
+      req.flash("error", "Please enter a valid bill amount.");
+      return res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
     }
 
     // Extract the uploaded file paths
@@ -731,30 +786,53 @@ module.exports.addAppointmentDetails = async (req, res, next) => {
     });
     await healthRecord.save();
 
-    // Create a new billing record
-    const invoiceNo = `INV-${Math.floor(Math.random() * 9000) + 1000}`;
-    const billing = new Billing({
-      patientId: appointment.patientId,
-      doctorId: appointment.doctorId,
-      appointmentId: appointment._id,
-      invoiceNo,
-      date: new Date(),
-      appointmentDate: appointment.date,
-      timeSlot: appointment.timeSlot,
-      amount: billAmount, // Update this later as needed
-      reason: disease,
-      status: "pending",
-      paymentMethod: "UPI",
-      attachments: billUrl ? [billUrl] : [],
-    });
-    await billing.save();
+    // Create billing record only if needed
+    if (needsBilling && parseFloat(billAmount) > 0) {
+      const invoiceNo = `INV-${Math.floor(Math.random() * 9000) + 1000}`;
+      const billing = new Billing({
+        patientId: appointment.patientId,
+        doctorId: appointment.doctorId,
+        appointmentId: appointment._id,
+        invoiceNo,
+        date: new Date(),
+        appointmentDate: appointment.date,
+        timeSlot: appointment.timeSlot,
+        amount: parseFloat(billAmount),
+        advancePercentage: 30, // Default 30% advance
+        reason: disease,
+        status: "pending",
+        paymentMethod: "UPI",
+        attachments: billUrl ? [billUrl] : [],
+      });
+      
+      // Calculate advance and remaining amounts
+      billing.remainingAmount = billing.calculateRemainingAmount();
+      await billing.save();
+    }
 
     req.flash("success", "Appointment details added successfully.");
-    res.redirect("/doctor/appointments");
+    
+    // Determine redirect based on appointment date
+    const appointmentDateObj = new Date(appointment.date);
+    const today = new Date();
+    const todayDateOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const appointmentDateOnly = new Date(appointmentDateObj.getFullYear(), appointmentDateObj.getMonth(), appointmentDateObj.getDate());
+    
+    if (appointmentDateOnly.getTime() === todayDateOnly.getTime()) {
+      // Today's appointment
+      return res.redirect("/doctor/todaysappointments");
+    } else if (appointmentDateOnly < todayDateOnly) {
+      // Past appointment
+      return res.redirect("/doctor/pastappointments");
+    } else {
+      // Future appointment (shouldn't happen for completed appointments, but just in case)
+      return res.redirect("/doctor/upcomingappointments");
+    }
+    
   } catch (err) {
     console.error("Error updating records:", err);
     req.flash("error", "An error occurred while updating appointment details.");
-    res.redirect("/doctor/appointments");
+    res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
   }
 };
 
@@ -822,14 +900,16 @@ module.exports.editAppointment = async (req, res, next) => {
       await healthRecord.save();
     }
 
-    // Update the billing record
+    // Update the billing record with partial payment support
     const billing = await Billing.findOne({ patientId: appointment.patientId });
     if (billing) {
       billing.reason = disease;
       billing.amount = amount;
+      billing.remainingAmount = billing.calculateRemainingAmount();
       if (billUrl) {
         billing.attachments = [billUrl];
       }
+      billing.updatePaymentStatus();
       await billing.save();
     }
 
@@ -904,47 +984,100 @@ module.exports.confirmAppointment = async (req, res, next) => {
 module.exports.rejectAppointment = async (req, res, next) => {
   try {
     const appointmentId = req.params.id;
-    const appointment = await Appointment.findById(appointmentId);
-    if (!appointment) {
-      req.flash("error", "Appointment not found.");
-      return res.redirect("/doctor/appointments");
+    const { rejectionReason } = req.body;
+
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
     }
 
-    // Check if doctor can accept/reject this appointment
-    if (!canDoctorAcceptReject(appointment)) {
-      req.flash("error", "Cannot reject appointment. Either the appointment time has passed or it's not in pending status.");
-      return res.redirect("/doctor/appointments");
-    }
-
-    // ENHANCED SLOT RELEASE LOGIC: Update appointment status to "rejected"
-    // This automatically frees up the time slot for other patients to book
-    // The slot will become available again since rejected appointments are treated as available
-    appointment.status = "rejected";
-    appointment.statusUpdatedAt = new Date();
-    appointment.rejectedAt = new Date();
-    await appointment.save();
+    const refundService = require('../utils/refundService');
+    const cancellationResult = await refundService.cancelAppointmentWithRefund(
+      appointmentId, 
+      'doctor', 
+      rejectionReason || 'Doctor rejected appointment'
+    );
     
-    console.log(`Slot released: ${appointment.timeSlot} on ${appointment.date} is now available for booking again`);
-
-            // Send notification for appointment rejection
-        try {
-            await notificationService.sendAppointmentStatusNotifications(
-                appointment._id,
-                appointment.patientId,
-                appointment.doctorId,
-                'rejected'
-            );
-            console.log('Appointment rejection notification sent successfully');
-        } catch (notificationError) {
-            console.error('Error sending rejection notification:', notificationError);
-            // Don't fail the appointment rejection if notifications fail
-        }
-
-    req.flash("success", "Appointment rejected successfully.");
+    if (!cancellationResult.success) {
+      req.flash("error", cancellationResult.message);
+      return res.redirect("/doctor/appointments");
+    }
+    
+    // Build success message with refund details
+    let successMessage = "Appointment rejected successfully.";
+    
+    if (cancellationResult.refundCalculation.refundAmount > 0) {
+      successMessage += ` Full refund of ₹${cancellationResult.refundCalculation.refundAmount} has been processed to the patient.`;
+    }
+    
+    req.flash("success", successMessage);
     res.redirect("/doctor/appointments");
+    
   } catch (err) {
     console.error("Error rejecting appointment:", err);
     req.flash("error", "Internal Server Error while rejecting appointment.");
+    res.redirect("/doctor/appointments");
+  }
+};
+
+// Cancel an Appointment by Doctor (POST)
+module.exports.cancelAppointment = async (req, res, next) => {
+  try {
+    const appointmentId = req.params.id;
+    const { cancellationReason } = req.body;
+
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      if (req.xhr || req.headers['x-requested-with'] === 'XMLHttpRequest') {
+        return res.json({ success: false, message: "Authentication required. Please login again." });
+      }
+      req.flash("error", "Authentication required. Please login again.");
+      return res.redirect("/auth/login");
+    }
+
+    const refundService = require('../utils/refundService');
+    const cancellationResult = await refundService.cancelAppointmentWithRefund(
+      appointmentId, 
+      'doctor', 
+      cancellationReason || 'Doctor cancelled appointment'
+    );
+    
+    if (!cancellationResult.success) {
+      if (req.xhr || req.headers['x-requested-with'] === 'XMLHttpRequest') {
+        return res.json({ success: false, message: cancellationResult.message });
+      }
+      req.flash("error", cancellationResult.message);
+      return res.redirect("/doctor/appointments");
+    }
+    
+    // Build success message with refund details
+    let successMessage = "Appointment Successfully Cancelled";
+    let refundMessage = "";
+    
+    if (cancellationResult.refundCalculation.refundAmount > 0) {
+      refundMessage = `Full refund of ₹${cancellationResult.refundCalculation.refundAmount} has been processed to the patient.`;
+    }
+
+    // Handle AJAX request
+    if (req.xhr || req.headers['x-requested-with'] === 'XMLHttpRequest') {
+      return res.json({ 
+        success: true, 
+        message: successMessage,
+        refundMessage: refundMessage,
+        appointmentId: appointmentId
+      });
+    }
+    
+    req.flash("success", successMessage + (refundMessage ? ` ${refundMessage}` : ""));
+    res.redirect(req.get('Referer') || "/doctor/appointments");
+    
+  } catch (err) {
+    console.error("Error cancelling appointment:", err);
+    if (req.xhr || req.headers['x-requested-with'] === 'XMLHttpRequest') {
+      return res.json({ success: false, message: "Internal Server Error while cancelling appointment." });
+    }
+    req.flash("error", "Internal Server Error while cancelling appointment.");
     res.redirect("/doctor/appointments");
   }
 };
@@ -956,62 +1089,45 @@ module.exports.markPatientNotCome = async (req, res, next) => {
     const appointment = await Appointment.findById(appointmentId);
     
     if (!appointment) {
-      req.flash("error", "Appointment not found.");
-      return res.redirect("/doctor/appointments");
+      return res.json({ success: false, message: "Appointment not found." });
     }
 
-    // Check if doctor can manage appointment during its time
-    const { canDoctorManageAppointmentDuringTime } = require("../utils/availabilityUtils");
-    if (!canDoctorManageAppointmentDuringTime(appointment)) {
-      req.flash("error", "Cannot mark patient as not come. Appointment time hasn't started or has already passed.");
-      return res.redirect("/doctor/appointments");
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      return res.json({ success: false, message: "Authentication required." });
     }
 
     // Update appointment status
-    appointment.status = "patient_not_come";
+    appointment.status = "not_done";
+    appointment.action = "Patient not come on time";
     appointment.statusUpdatedAt = new Date();
-    appointment.notes = (appointment.notes || '') + ' [Patient did not show up for the appointment]';
     await appointment.save();
 
-    // Send notification for patient not come
-    try {
-      const notificationService = require("../utils/notificationService");
-      await notificationService.sendAppointmentStatusNotifications(
-        appointment._id,
-        appointment.patientId,
-        appointment.doctorId,
-        'patient_not_come'
-      );
-      console.log('Patient not come notification sent successfully');
-    } catch (notificationError) {
-      console.error('Error sending patient not come notification:', notificationError);
-    }
-
-    req.flash("success", "Appointment marked as 'Patient Not Come' successfully.");
-    res.redirect("/doctor/appointments");
+    return res.json({ 
+      success: true, 
+      message: "Appointment marked as 'Patient Not Come'.",
+      status: "not_done",
+      action: "Patient not come on time"
+    });
   } catch (err) {
     console.error("Error marking patient not come:", err);
-    req.flash("error", "Internal Server Error while updating appointment.");
-    res.redirect("/doctor/appointments");
+    return res.json({ success: false, message: "Internal Server Error while updating appointment." });
   }
 };
 
-// Complete appointment and redirect to add details
+// Complete appointment and show add/edit details options
 module.exports.completeAppointment = async (req, res, next) => {
   try {
     const appointmentId = req.params.id;
     const appointment = await Appointment.findById(appointmentId);
     
     if (!appointment) {
-      req.flash("error", "Appointment not found.");
-      return res.redirect("/doctor/appointments");
+      return res.json({ success: false, message: "Appointment not found." });
     }
 
-    // Check if doctor can manage appointment during its time
-    const { canDoctorManageAppointmentDuringTime } = require("../utils/availabilityUtils");
-    if (!canDoctorManageAppointmentDuringTime(appointment)) {
-      req.flash("error", "Cannot complete appointment. Appointment time hasn't started or has already passed.");
-      return res.redirect("/doctor/appointments");
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      return res.json({ success: false, message: "Authentication required." });
     }
 
     // Update appointment status to completed
@@ -1019,19 +1135,33 @@ module.exports.completeAppointment = async (req, res, next) => {
     appointment.statusUpdatedAt = new Date();
     await appointment.save();
 
-    req.flash("success", "Appointment marked as completed. Please add prescription and medical details.");
-    // Redirect to add appointment details page
-    res.redirect(`/doctor/appointments/addAppointmentDetails/${appointmentId}`);
+    // Check if appointment already has details (notes, disease, summary)
+    const hasDetails = appointment.notes || appointment.disease || appointment.summary;
+
+    return res.json({ 
+      success: true, 
+      message: "Appointment marked as completed.",
+      status: "completed",
+      hasDetails: !!hasDetails,
+      appointmentId: appointmentId
+    });
   } catch (err) {
     console.error("Error completing appointment:", err);
-    req.flash("error", "Internal Server Error while completing appointment.");
-    res.redirect("/doctor/appointments");
+    return res.json({ success: false, message: "Internal Server Error while completing appointment." });
   }
 };
 
 // Get filtered appointment counts (API endpoint)
 module.exports.getFilteredAppointmentCounts = async (req, res, next) => {
   try {
+    // Check if user is authenticated and has _id
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required'
+      });
+    }
+    
     const doctorId = req.user._id;
     const { filter, startDate, endDate } = req.query;
     
@@ -1153,6 +1283,7 @@ module.exports.getFilteredAppointmentCounts = async (req, res, next) => {
   }
 };
 
+
 // Calendar for Doctor
 module.exports.calendar = async (req, res, next) => {
   try {
@@ -1164,5 +1295,183 @@ module.exports.calendar = async (req, res, next) => {
     console.error("Error fetching calendar:", err);
     req.flash("error", "Internal Server Error.");
     res.redirect("/doctor/dashboard");
+  }
+};
+
+/**
+ * Render reviews dashboard for doctor
+ */
+module.exports.reviewsDashboard = async (req, res, next) => {
+  try {
+    const doctorId = req.user._id;
+    const doctor = await Doctor.findById(doctorId);
+    
+    if (!doctor) {
+      req.flash("error", "Doctor not found.");
+      return res.redirect("/auth/login");
+    }
+
+    const { filter = 'all', page = 1 } = req.query;
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
+    let reviews = [];
+    let totalCount = 0;
+
+    if (filter === 'comments') {
+      // Get comments with ratings
+      reviews = await Review.find({
+        doctorId,
+        type: 'comment'
+      })
+      .populate('patientId', 'username')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+      
+      totalCount = await Review.countDocuments({
+        doctorId,
+        type: 'comment'
+      });
+    } else if (filter === 'likes') {
+      // Get likes
+      reviews = await Review.find({
+        doctorId,
+        type: 'like',
+        isLiked: true
+      })
+      .populate('patientId', 'username')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+      
+      totalCount = await Review.countDocuments({
+        doctorId,
+        type: 'like',
+        isLiked: true
+      });
+    } else {
+      // Get all reviews
+      reviews = await Review.find({
+        doctorId,
+        $or: [
+          { type: 'comment' },
+          { type: 'like', isLiked: true }
+        ]
+      })
+      .populate('patientId', 'username')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+      
+      totalCount = await Review.countDocuments({
+        doctorId,
+        $or: [
+          { type: 'comment' },
+          { type: 'like', isLiked: true }
+        ]
+      });
+    }
+
+    // Get summary statistics
+    const totalLikes = await Review.countDocuments({
+      doctorId,
+      type: 'like',
+      isLiked: true
+    });
+
+    const totalComments = await Review.countDocuments({
+      doctorId,
+      type: 'comment'
+    });
+
+    // Calculate average rating
+    const ratingStats = await Review.aggregate([
+      { $match: { doctorId: doctor._id, type: 'comment' } },
+      {
+        $group: {
+          _id: null,
+          averageRating: { $avg: '$rating' },
+          totalRatings: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const averageRating = ratingStats.length > 0 ? ratingStats[0].averageRating.toFixed(1) : 0;
+
+    const totalPages = Math.ceil(totalCount / limit);
+    const totalReviews = totalLikes + totalComments;
+
+    res.render("doctor/reviews", {
+      doctor,
+      reviews,
+      filter,
+      currentPage: parseInt(page),
+      totalPages,
+      totalCount,
+      totalLikes,
+      totalComments,
+      totalReviews,
+      averageRating,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+      nextPage: page < totalPages ? parseInt(page) + 1 : null,
+      prevPage: page > 1 ? parseInt(page) - 1 : null
+    });
+  } catch (err) {
+    console.error("Error fetching reviews:", err);
+    req.flash("error", "Internal Server Error.");
+    res.redirect("/doctor/dashboard");
+  }
+};
+
+/**
+ * Delete a comment/review
+ */
+module.exports.deleteReview = async (req, res, next) => {
+  try {
+    const reviewId = req.params.id;
+    const doctorId = req.user._id;
+    
+    // Find the review to ensure it belongs to this doctor
+    const review = await Review.findById(reviewId);
+    
+    if (!review) {
+      return res.status(404).json({
+        success: false,
+        message: 'Review not found'
+      });
+    }
+    
+    // Check if the review belongs to this doctor
+    if (review.doctorId.toString() !== doctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to delete this review'
+      });
+    }
+    
+    // Only allow deletion of comments, not likes
+    if (review.type !== 'comment') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only comments can be deleted'
+      });
+    }
+    
+    // Delete the review
+    await Review.findByIdAndDelete(reviewId);
+    
+    res.json({
+      success: true,
+      message: 'Comment deleted successfully'
+    });
+    
+  } catch (err) {
+    console.error("Error deleting review:", err);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error'
+    });
   }
 };

@@ -19,7 +19,11 @@ module.exports.appointmentSchema = Joi.object({
         .pattern(/^\d{2}:\d{2}-\d{2}:\d{2}$/)
         .required()
         .messages({ 'string.pattern.base': 'Time slot must be in HH:MM-HH:MM format.' }),
-      reason: Joi.string().allow('').max(500) // optional
+      reason: Joi.string().allow('').max(500), // optional
+      paymentOption: Joi.string().valid('advance', 'full').required().messages({
+        'any.required': 'Payment option is required.',
+        'any.only': 'Payment option must be either advance or full.'
+      })
     }).required()
   });
 

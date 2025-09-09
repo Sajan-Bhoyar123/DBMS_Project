@@ -116,57 +116,229 @@
             </div>
         </form>
 
-    <div class="appointments-container my-2 table-responsive">
-        <h5>Appointments</h5>
+    <!-- Modern Table Styling -->
+    <style>
+        .appointments-table-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .appointments-table-container h5 {
+            color: white;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .table-scroll {
+            overflow-x: auto;
+            border-radius: 10px;
+            background: white;
+        }
+        .appointments-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table thead {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .appointments-table thead th {
+            padding: 15px 12px;
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            min-width: 120px;
+        }
+        .appointments-table tbody tr {
+            transition: all 0.3s ease;
+        }
+        .appointments-table tbody tr:nth-child(even) {
+            background-color: #f8f9ff;
+        }
+        .appointments-table tbody tr:hover {
+            background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+            transform: scale(1.01);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .appointments-table td {
+            padding: 15px 12px;
+            text-align: center;
+            border-bottom: 1px solid #e0e6ed;
+            vertical-align: middle;
+            font-size: 13px;
+        }
+        .patient-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .patient-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #4facfe;
+        }
+        .patient-details h6 {
+            margin: 0;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .status-confirmed { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-rejected { background: #f8d7da; color: #721c24; }
+        .status-cancelled { background: #f1f3f4; color: #5f6368; }
+        .status-completed { background: #d1ecf1; color: #0c5460; }
+        .payment-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .payment-paid { background: #d4edda; color: #155724; }
+        .payment-pending { background: #fff3cd; color: #856404; }
+        .amount-text {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn-action {
+            padding: 4px 8px;
+            font-size: 10px;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-reschedule { background: #17a2b8; color: white; }
+        .btn-cancel { background: #dc3545; color: white; }
+        .btn-action:hover { transform: translateY(-2px); }
+    </style>
 
-        <% if (appointments && appointments.length > 0) { %> 
-            <% appointments.forEach(appointment => { %>
-                <div class="appointment-card">
-                    <div class="doctor-info">
-                        <div>
-                            <strong><%= appointment.doctorId.username %></strong> <br>
-                            <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor Image">
-                        </div>
-                        <div>
-                            <strong>Specialization</strong> <br>
-                            <small><%= appointment.doctorId.specialization %></small>
-                        </div>
-                    </div>
-                    <div>
-                        <strong>Date</strong> <br>
-                        <small><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></small>
-                    </div>
-                    <div>
-                        <strong>Time</strong> <br>
-                        <small><%= appointment.timeSlot %></small>
-                    </div>
-                    <div>
-                        <strong>Reason</strong> <br>
-                        <small><%= appointment.reason %></small>
-                    </div>
-                    <div>
-                        <strong>Contact</strong> <br>
-                        <small><%= appointment.doctorId.phone %></small>
-                    </div>
-                    <div>
-                        <strong>Status</strong> <br>
-                        <small class="status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></small>
-                        <% if (appointment.status === 'rejected' && appointment.notes && appointment.notes.includes('Auto-rejected')) { %>
-                            <br><small style="color: #6c757d; font-style: italic;">(Auto-rejected by system)</small>
-                        <% } %>
-                    </div>
-                    <div>
-                        <strong>Location</strong> <br>
-                        <small><%= appointment.doctorId.hospital %></small>
-                    </div>
-                    <div class="actions">
-                        <strong>Action</strong> <br>
-                        <small class="text-muted">Past appointment</small>                                      
-                    </div>
-                </div>
-            <% }) %>
+    <div class="appointments-table-container">
+        <h5><i class="fas fa-history"></i> Past Appointments</h5>
+
+        <% if (appointments && appointments.length > 0) { %>
+            <div class="table-scroll">
+                <table class="appointments-table">
+                    <thead>
+                        <tr>
+                            <th>Patient Info</th>
+                            <th>Specialization</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Reason</th>
+                            <th>Contact</th>
+                            <th>Booking Status</th>
+                            <th>Payment Status</th>
+                            <th>Doctor Fees</th>
+                            <th>Paid Amount</th>
+                            <th>Remaining Amount</th>
+                            <th>Location</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% appointments.forEach(appointment => { %>
+                            <% 
+                                // Calculate payment details once - use doctor's actual consultation fee
+                                const consultationFee = appointment.doctorId.consultantFees;
+                                const paidAmount = appointment.paidAmount || 0;
+                                const remainingAmount = consultationFee - paidAmount;
+                                const percentage = consultationFee > 0 ? Math.round((paidAmount / consultationFee) * 100) : 0;
+                            %>
+                            <tr>
+                                <td>
+                                    <div class="patient-info">
+                                        <img src="<%= appointment.doctorId.profile.url %>" alt="Doctor" class="patient-avatar">
+                                        <div class="patient-details">
+                                            <h6><%= appointment.doctorId.username %></h6>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><%= appointment.doctorId.specialization %></td>
+                                <td><%= appointment.date.toString().split(" ").slice(0, 4).join(" ") %></td>
+                                <td><%= appointment.timeSlot %></td>
+                                <td><%= appointment.reason %></td>
+                                <td><%= appointment.doctorId.phone %></td>
+                                <td>
+                                    <span class="status-badge status-<%= appointment.status %>"><%= appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1) %></span>
+                                    <% if (appointment.status === 'rejected' && appointment.notes && appointment.notes.includes('Auto-rejected')) { %>
+                                        <br><small style="color: #6c757d; font-style: italic;">(Auto-rejected)</small>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (paidAmount > 0) { %>
+                                        <% if (percentage >= 100) { %>
+                                            <span class="payment-badge payment-paid">Paid</span>
+                                        <% } else { %>
+                                            <span class="payment-badge payment-pending">Pending</span>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="payment-badge" style="background: #f1f3f4; color: #5f6368;">No Payment</span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <span class="amount-text" style="color: #007bff;">₹<%= consultationFee %></span>
+                                </td>
+                                <td>
+                                    <span class="amount-text">₹<%= paidAmount %></span>
+                                </td>
+                                <td>
+                                    <% if (remainingAmount > 0) { %>
+                                        <span class="amount-text" style="color: #ffc107;">₹<%= remainingAmount %></span>
+                                    <% } else if (appointment.status === 'cancelled') { %>
+                                        <% if (appointment.cancelledBy === 'doctor') { %>
+                                            <small class="text-danger" style="font-size: 10px;">Appointment Cancelled By Doctor And Your Payment amount sent To your mobile No.</small>
+                                        <% } else { %>
+                                            <small class="text-success" style="font-size: 10px;">Cancelled Successfully</small>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="amount-text" style="color: #28a745;">₹0</span>
+                                    <% } %>
+                                </td>
+                                <td><%= appointment.doctorId.hospital %></td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <small style="font-size: 9px; color: #6c757d;">Completed</small>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
         <% } else { %>
-            No appointments found.
+            <div class="text-center py-5">
+                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No appointments found</h5>
+                <p class="text-muted">You don't have any past appointments.</p>
+            </div>
         <% } %>
     </div>
 </div>

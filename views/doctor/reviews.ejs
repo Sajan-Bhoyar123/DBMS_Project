@@ -1,0 +1,1099 @@
+<%- layout("./layouts/doctorboilerplate") %>
+
+<style>
+  body {
+    background: linear-gradient(135deg, #a8c8ec 0%, #c4d7f0 100%);
+    min-height: 100vh;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+
+  .main-content {
+    margin: 0 auto;
+    padding: 30px;
+    min-height: 100vh;
+    max-width: 1200px;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Ensure sidebar toggle button is always clickable */
+  .sidebar-toggle {
+    z-index: 9999 !important;
+    position: fixed !important;
+    background: linear-gradient(45deg, #667eea, #764ba2);
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    transition: all 0.3s ease;
+  }
+
+  .sidebar-toggle:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+  }
+
+  .sidebar {
+    z-index: 9998 !important;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-right: 1px solid rgba(102, 126, 234, 0.2);
+  }
+
+  /* Dashboard Header */
+  .dashboard-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 40px;
+    border-radius: 25px;
+    margin-bottom: 30px;
+    box-shadow: 0 15px 35px rgba(102, 126, 234, 0.3);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .dashboard-header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    animation: float 6s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-20px) rotate(180deg); }
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .header-icon {
+    background: rgba(255, 255, 255, 0.2);
+    padding: 20px;
+    border-radius: 20px;
+    font-size: 2rem;
+    backdrop-filter: blur(10px);
+  }
+
+  .header-text h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .header-text p {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin: 0;
+  }
+
+  .header-right {
+    text-align: center;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 25px;
+    border-radius: 20px;
+    backdrop-filter: blur(10px);
+    min-width: 140px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .avg-rating {
+    font-size: 3rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+
+  .avg-label {
+    font-size: 0.95rem;
+    opacity: 0.9;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 600;
+  }
+
+  /* Statistics Cards */
+  .stats-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
+    margin-bottom: 40px;
+  }
+
+  .stats-card {
+    background: white;
+    border-radius: 20px;
+    padding: 35px 30px;
+    text-align: center;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stats-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.05), transparent);
+    transition: left 0.5s;
+  }
+
+  .stats-card:hover::before {
+    left: 100%;
+  }
+
+  .stats-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 40px rgba(102, 126, 234, 0.15);
+  }
+
+  .stats-number {
+    font-size: 3.5rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+    line-height: 1;
+  }
+
+  .stats-label {
+    font-size: 0.95rem;
+    color: #6b7280;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Filter Buttons */
+  .filter-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    justify-content: center;
+    margin-bottom: 40px;
+  }
+
+  .filter-btn {
+    background: white;
+    color: #667eea;
+    border: 2px solid #e2e8f0;
+    padding: 14px 28px;
+    border-radius: 50px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.1);
+    position: relative;
+    z-index: 1;
+    text-decoration: none;
+    font-size: 1rem;
+  }
+
+  .filter-btn:hover,
+  .filter-btn.active {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+  }
+
+  .filter-btn i {
+    font-size: 1.1rem;
+  }
+
+  /* Reviews Container */
+  .reviews-container {
+    display: grid;
+    gap: 25px;
+  }
+
+  .review-card {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .review-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    transform: scaleX(0);
+    transition: transform 0.3s ease;
+  }
+
+  .review-card:hover::before {
+    transform: scaleX(1);
+  }
+
+  .review-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 40px rgba(102, 126, 234, 0.15);
+  }
+
+  .review-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .patient-info {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+
+  .patient-avatar {
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 1.3rem;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  }
+
+  .patient-details h4 {
+    margin: 0;
+    color: #1f2937;
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+
+  .review-date {
+    color: #6b7280;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+
+  .review-type {
+    padding: 8px 18px;
+    border-radius: 25px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .type-like {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+  }
+
+  .type-comment {
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    color: white;
+  }
+
+  .rating-stars {
+    display: flex;
+    gap: 5px;
+    margin: 15px 0;
+  }
+
+  .star {
+    color: #fbbf24;
+    font-size: 1.3rem;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  .star.empty {
+    color: #d1d5db;
+  }
+
+  .review-comment {
+    color: #374151;
+    line-height: 1.7;
+    font-size: 1.05rem;
+    margin-top: 15px;
+    padding: 25px;
+    background: rgba(102, 126, 234, 0.05);
+    border-radius: 15px;
+    border-left: 4px solid #667eea;
+    font-style: italic;
+  }
+
+  /* Comment Actions and Delete Button */
+  .comment-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid rgba(102, 126, 234, 0.1);
+  }
+
+  .delete-btn {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 600;
+    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+    position: relative;
+    overflow: hidden;
+    min-width: 45px;
+    height: 45px;
+  }
+
+  .delete-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s;
+  }
+
+  .delete-btn:hover::before {
+    left: 100%;
+  }
+
+  .delete-btn:hover {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+  }
+
+  .delete-btn:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .delete-btn i {
+    font-size: 1.1rem;
+    transition: transform 0.2s ease;
+  }
+
+  .delete-btn:hover i {
+    transform: scale(1.1);
+  }
+
+  .delete-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.2);
+  }
+
+  /* Modal Styling */
+  .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .modal-overlay.show {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .confirmation-modal {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    max-width: 450px;
+    width: 90%;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+    transform: translateY(-20px) scale(0.95);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .modal-overlay.show .confirmation-modal {
+    transform: translateY(0) scale(1);
+  }
+
+  .modal-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+
+  .modal-header i {
+    font-size: 3rem;
+    color: #ef4444;
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .modal-header h3 {
+    color: #1f2937;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 15px;
+  }
+
+  .modal-header p {
+    color: #6b7280;
+    font-size: 1rem;
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+  }
+
+  .modal-btn {
+    padding: 14px 28px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: none;
+    font-size: 1rem;
+    min-width: 120px;
+  }
+
+  .btn-cancel {
+    background: #f3f4f6;
+    color: #374151;
+    border: 2px solid #e5e7eb;
+  }
+
+  .btn-cancel:hover {
+    background: #e5e7eb;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  }
+
+  .btn-confirm {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    color: white;
+    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+  }
+
+  .btn-confirm:hover {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+  }
+
+  .btn-confirm:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Notification Styling */
+  .notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: white;
+    border-radius: 15px;
+    padding: 20px 25px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    z-index: 10001;
+    transform: translateX(400px);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border-left: 5px solid;
+    max-width: 350px;
+  }
+
+  .notification.show {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  .notification.success {
+    border-left-color: #10b981;
+  }
+
+  .notification.error {
+    border-left-color: #ef4444;
+  }
+
+  .notification-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .notification-content i {
+    font-size: 1.3rem;
+  }
+
+  .notification.success i {
+    color: #10b981;
+  }
+
+  .notification.error i {
+    color: #ef4444;
+  }
+
+  .notification-content span {
+    color: #374151;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  /* Mobile Responsiveness for Delete Button */
+  @media (max-width: 768px) {
+    .delete-btn {
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .delete-btn {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+  }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 50px;
+    flex-wrap: wrap;
+  }
+
+  .pagination .page-link {
+    background: white;
+    color: #667eea;
+    border: 2px solid #e2e8f0;
+    padding: 12px 18px;
+    border-radius: 12px;
+    margin: 0 4px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    z-index: 1;
+    font-weight: 600;
+    min-width: 48px;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .pagination .page-link:hover,
+  .pagination .page-link.active {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+  }
+
+  /* Summary Section */
+  .summary-section {
+    margin-top: 50px;
+    padding: 35px;
+    background: white;
+    border-radius: 25px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+  }
+
+  .summary-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(102, 126, 234, 0.1);
+  }
+
+  .summary-item:last-child {
+    border-bottom: none;
+  }
+
+  .summary-label {
+    font-weight: 600;
+    color: #374151;
+    font-size: 1.1rem;
+  }
+
+  .summary-value {
+    font-weight: 700;
+    font-size: 1.3rem;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Mobile Responsiveness */
+  @media (max-width: 768px) {
+    .main-content {
+      padding: 20px;
+    }
+
+    .dashboard-header {
+      padding: 30px 25px;
+      flex-direction: column;
+      text-align: center;
+      gap: 25px;
+    }
+
+    .header-left {
+      flex-direction: column;
+      text-align: center;
+      gap: 15px;
+    }
+
+    .header-text h1 {
+      font-size: 2rem;
+    }
+
+    .stats-container {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .stats-card {
+      padding: 30px 25px;
+    }
+
+    .stats-number {
+      font-size: 2.8rem;
+    }
+
+    .filter-btn {
+      padding: 12px 24px;
+      font-size: 0.95rem;
+    }
+
+    .review-card {
+      padding: 25px 20px;
+    }
+
+    .review-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .patient-info {
+      width: 100%;
+    }
+
+    .review-type {
+      align-self: flex-end;
+    }
+
+    .pagination .page-link {
+      padding: 10px 14px;
+      font-size: 0.9rem;
+    }
+
+    .summary-section {
+      padding: 25px 20px;
+    }
+
+    .summary-item {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .header-text h1 {
+      font-size: 1.6rem;
+    }
+
+    .stats-number {
+      font-size: 2.2rem;
+    }
+
+    .filter-btn {
+      padding: 10px 20px;
+      font-size: 0.9rem;
+    }
+
+    .review-card {
+      padding: 20px 15px;
+    }
+
+    .patient-avatar {
+      width: 45px;
+      height: 45px;
+      font-size: 1.1rem;
+    }
+
+    .no-reviews {
+      padding: 50px 25px;
+    }
+
+    .no-reviews i {
+      font-size: 3.5rem;
+    }
+  }
+</style>
+
+<div class="content">
+  <%- include("../includes/doctornav") %>
+  
+  <div class="main-content">
+    <!-- Dashboard Header -->
+    <div class="dashboard-header">
+      <div class="header-left">
+        <div class="header-icon">
+          <i class="bi bi-heart-fill"></i>
+        </div>
+        <div class="header-text">
+          <h1>Likes & Comments Dashboard</h1>
+          <p>View and manage patient feedback about your services</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="avg-rating"><%= averageRating %></div>
+        <div class="avg-label">Average Rating</div>
+      </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="stats-container">
+      <div class="stats-card">
+        <div class="stats-number"><%= totalLikes %></div>
+        <div class="stats-label">Total Likes</div>
+      </div>
+      <div class="stats-card">
+        <div class="stats-number"><%= totalComments %></div>
+        <div class="stats-label">Total Comments</div>
+      </div>
+      <div class="stats-card">
+        <div class="stats-number"><%= totalReviews %></div>
+        <div class="stats-label">Total Reviews</div>
+      </div>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="filter-container">
+      <a href="/doctor/reviews?filter=all" class="filter-btn <%= filter === 'all' ? 'active' : '' %>">
+        <i class="bi bi-list-ul"></i>All Reviews
+      </a>
+      <a href="/doctor/reviews?filter=comments" class="filter-btn <%= filter === 'comments' ? 'active' : '' %>">
+        <i class="bi bi-chat-text"></i>Comments Only
+      </a>
+      <a href="/doctor/reviews?filter=likes" class="filter-btn <%= filter === 'likes' ? 'active' : '' %>">
+        <i class="bi bi-heart-fill"></i>Likes Only
+      </a>
+    </div>
+
+    <!-- Reviews Section -->
+    <div class="reviews-container">
+      <% if (reviews.length === 0) { %>
+        <div class="no-reviews">
+          <i class="bi bi-inbox"></i>
+          <h3>No Reviews Found</h3>
+          <p>
+            <% if (filter === 'comments') { %>
+              No comments have been posted yet. Patient comments and ratings will appear here once they start reviewing your services.
+            <% } else if (filter === 'likes') { %>
+              No likes have been received yet. Patient likes will appear here once they start appreciating your services.
+            <% } else { %>
+              No reviews have been posted yet. Patient feedback will appear here once they start interacting with your services.
+            <% } %>
+          </p>
+        </div>
+      <% } else { %>
+        <% reviews.forEach(review => { %>
+          <div class="review-card">
+            <div class="review-header">
+              <div class="patient-info">
+                <div class="patient-avatar"><%= review.patientId.username.charAt(0).toUpperCase() %></div>
+                <div class="patient-details">
+                  <h4><%= review.patientId.username %></h4>
+                </div>
+              </div>
+              <div class="review-date">
+                <i class="bi bi-calendar3"></i>
+                <%= new Date(review.createdAt).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                }) %>
+              </div>
+              <div class="review-type <%= review.type === 'comment' ? 'type-comment' : 'type-like' %>">
+                <% if (review.type === 'comment') { %>
+                  <i class="bi bi-chat-text"></i>Comment
+                <% } else { %>
+                  <i class="bi bi-heart-fill"></i>Like
+                <% } %>
+              </div>
+            </div>
+
+            <% if (review.type === 'comment') { %>
+              <div class="rating-stars">
+                <% for (let i = 1; i <= 5; i++) { %>
+                  <% if (i <= review.rating) { %>
+                    <i class="bi bi-star-fill star"></i>
+                  <% } else { %>
+                    <i class="bi bi-star star empty"></i>
+                  <% } %>
+                <% } %>
+              </div>
+              <div class="review-comment">
+                "<%= review.comment %>"
+              </div>
+              <div class="comment-actions">
+                <button class="delete-btn" onclick="deleteComment('<%= review._id %>')" title="Delete Comment">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            <% } else { %>
+              <div class="like-message">
+                <i class="bi bi-heart-fill"></i>
+                <span>This patient liked your services!</span>
+              </div>
+            <% } %>
+          </div>
+        <% }) %>
+      <% } %>
+    </div>
+
+    <!-- Pagination -->
+    <% if (totalPages > 1) { %>
+      <div class="pagination">
+        <nav aria-label="Reviews pagination">
+          <ul class="pagination">
+            <% if (hasPrevPage) { %>
+              <li class="page-item">
+                <a class="page-link" href="/doctor/reviews?page=<%= prevPage %>&filter=<%= filter %>">
+                  <i class="bi bi-chevron-left"></i>
+                </a>
+              </li>
+            <% } %>
+            
+            <% for (let i = 1; i <= totalPages; i++) { %>
+              <li class="page-item <%= i === currentPage ? 'active' : '' %>">
+                <a class="page-link <%= i === currentPage ? 'active' : '' %>" href="/doctor/reviews?page=<%= i %>&filter=<%= filter %>">
+                  <%= i %>
+                </a>
+              </li>
+            <% } %>
+            
+            <% if (hasNextPage) { %>
+              <li class="page-item">
+                <a class="page-link" href="/doctor/reviews?page=<%= nextPage %>&filter=<%= filter %>">
+                  <i class="bi bi-chevron-right"></i>
+                </a>
+              </li>
+            <% } %>
+          </ul>
+        </nav>
+      </div>
+    <% } %>
+
+    <!-- Summary Footer -->
+    <div class="summary-section">
+      <div class="row">
+        <div class="col-md-3 col-6">
+          <div class="summary-item">
+            <div class="summary-label">Total Likes</div>
+            <div class="summary-value"><%= totalLikes %></div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="summary-item">
+            <div class="summary-label">Total Comments</div>
+            <div class="summary-value"><%= totalComments %></div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="summary-item">
+            <div class="summary-label">Average Rating</div>
+            <div class="summary-value"><%= averageRating %>/5</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="summary-item">
+            <div class="summary-label">Total Reviews</div>
+            <div class="summary-value"><%= totalReviews %></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="confirmation-modal">
+    <div class="modal-header">
+      <i class="bi bi-exclamation-circle"></i>
+      <h3>Confirm Deletion</h3>
+      <p>Are you sure you want to delete this comment? This action cannot be undone.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn btn-cancel" onclick="closeDeleteModal()">Cancel</button>
+      <button class="modal-btn btn-confirm" id="confirmDeleteBtn" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let commentToDelete = null;
+
+// Function to show delete confirmation modal
+function deleteComment(commentId) {
+  commentToDelete = commentId;
+  const modal = document.getElementById('deleteModal');
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden'; // Prevent background scrolling
+}
+
+// Function to close the modal
+function closeDeleteModal() {
+  const modal = document.getElementById('deleteModal');
+  modal.classList.remove('show');
+  document.body.style.overflow = 'auto';
+  commentToDelete = null;
+}
+
+// Function to confirm deletion
+async function confirmDelete() {
+  if (!commentToDelete) return;
+  
+  const confirmBtn = document.getElementById('confirmDeleteBtn');
+  const originalText = confirmBtn.textContent;
+  
+  try {
+    // Show loading state
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Deleting...';
+    
+    const response = await fetch(`/doctor/reviews/delete/${commentToDelete}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      // Show success message
+      showNotification('Comment deleted successfully!', 'success');
+      
+      // Close modal
+      closeDeleteModal();
+      
+      // Refresh the page to update the reviews list
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
+      
+    } else {
+      throw new Error(result.message || 'Failed to delete comment');
+    }
+    
+  } catch (error) {
+    console.error('Error deleting comment:', error);
+    showNotification('Failed to delete comment. Please try again.', 'error');
+    
+    // Reset button state
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = originalText;
+  }
+}
+
+// Function to show notifications
+function showNotification(message, type) {
+  // Remove existing notifications
+  const existingNotifications = document.querySelectorAll('.notification');
+  existingNotifications.forEach(notification => notification.remove());
+  
+  // Create notification element
+  const notification = document.createElement('div');
+  notification.className = `notification ${type}`;
+  notification.innerHTML = `
+    <div class="notification-content">
+      <i class="bi ${type === 'success' ? 'bi-check-circle' : 'bi-exclamation-circle'}"></i>
+      <span>${message}</span>
+    </div>
+  `;
+  
+  // Add to page
+  document.body.appendChild(notification);
+  
+  // Show notification
+  setTimeout(() => notification.classList.add('show'), 100);
+  
+  // Auto-hide after 3 seconds
+  setTimeout(() => {
+    notification.classList.remove('show');
+    setTimeout(() => notification.remove(), 300);
+  }, 3000);
+}
+
+// Close modal when clicking outside
+document.getElementById('deleteModal').addEventListener('click', function(e) {
+  if (e.target === this) {
+    closeDeleteModal();
+  }
+});
+
+// Close modal with Escape key
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeDeleteModal();
+  }
+});
+</script>

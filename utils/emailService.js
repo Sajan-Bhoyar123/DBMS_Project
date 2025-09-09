@@ -365,7 +365,7 @@ class EmailService {
                     <p>Please review your schedule and prepare accordingly.</p>
                     
                     <div style="text-align: center; margin-top: 30px;">
-                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/${userType === 'doctor' ? 'doctor' : 'patient'}/appointments" 
+                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/${userType === 'doctor' ? 'doctor' : 'patient'}/upcomingappointments" 
                            style="background-color: #FF9800; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px;">
                             View Appointments
                         </a>

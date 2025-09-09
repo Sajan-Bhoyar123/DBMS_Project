@@ -136,7 +136,7 @@ class NotificationTemplates {
                 <p style="font-size: 16px; line-height: 1.6; color: #555;">You will receive a notification once Dr. ${data.doctorName} confirms your appointment.</p>
                 
                 <div style="text-align: center; margin: 30px 0;">
-                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/patient/appointments" 
+                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/patient/upcomingappointments" 
                        style="background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 25px; font-weight: 600; display: inline-block; transition: all 0.3s;">
                         📋 View My Appointments
                     </a>
@@ -395,7 +395,7 @@ class NotificationTemplates {
                 </div>
                 
                 <div style="text-align: center; margin: 30px 0;">
-                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/patient/appointments" 
+                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/patient/upcomingappointments" 
                        style="background: #4CAF50; color: white; padding: 15px 30px; text-decoration: none; border-radius: 25px; font-weight: 600; display: inline-block; transition: all 0.3s;">
                         📋 View My Appointments
                     </a>

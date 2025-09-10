@@ -82,8 +82,8 @@ function calculateRefundAmount(appointment, cancelledBy) {
         
         // 100% payment rules - Standardized cancellation fee structure
         if (appointment.paymentType === 'full') {
-            // Same day (less than 24 hours) - 75% fee
-            if (hoursUntilAppointment < 24) {
+            // Same day (less than 1 day) - 75% fee
+            if (daysUntilAppointment < 1) {
                 return {
                     refundAmount: Math.round(paidAmount * 0.25), // 25% refund
                     deductionAmount: Math.round(paidAmount * 0.75), // 75% deduction
@@ -96,7 +96,7 @@ function calculateRefundAmount(appointment, cancelledBy) {
             }
             
             // 1-2 days before - 50% fee
-            if (daysUntilAppointment >= 1 && daysUntilAppointment < 3) {
+            if (daysUntilAppointment >= 1 && daysUntilAppointment <= 2) {
                 return {
                     refundAmount: Math.round(paidAmount * 0.50), // 50% refund
                     deductionAmount: Math.round(paidAmount * 0.50), // 50% deduction
@@ -109,7 +109,7 @@ function calculateRefundAmount(appointment, cancelledBy) {
             }
             
             // 3-6 days before - 25% fee
-            if (daysUntilAppointment >= 3 && daysUntilAppointment < 7) {
+            if (daysUntilAppointment >= 3 && daysUntilAppointment <= 6) {
                 return {
                     refundAmount: Math.round(paidAmount * 0.75), // 75% refund
                     deductionAmount: Math.round(paidAmount * 0.25), // 25% deduction
